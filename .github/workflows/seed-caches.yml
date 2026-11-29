@@ -1,0 +1,56 @@
+name: Seed CI caches
+
+on:
+  push:
+    branches: [main]
+
+# PR runs restore caches but may never write them, so main is the only place they are
+# seeded. Production releases don't run the verifier, because the `Protect main` ruleset
+# already required an up-to-date `PR gate` for this exact tree. A burst of merges seeds once, from
+# the newest commit, instead of once per merge.
+permissions:
+  contents: read
+
+concurrency:
+  group: seed-caches
+  cancel-in-progress: true
+
+jobs:
+  context:
+    name: Resolve seed range
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 5
+    outputs:
+      base_sha: ${{ steps.base.outputs.base_sha }}
+    env:
+      HEAD_SHA: ${{ github.sha }}
+    steps:
+      - name: Checkout main commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Resolve comparison base
+        id: base
+        env:
+          EVENT_BEFORE: ${{ github.event.before }}
+        run: |
+          base_sha="$EVENT_BEFORE"
+          if [[ ! "$base_sha" =~ ^[a-f0-9]{40}$ || "$base_sha" == "0000000000000000000000000000000000000000" ]]; then
+            base_sha="$(git rev-parse "$HEAD_SHA^" 2>/dev/null || printf '%s' "$HEAD_SHA")"
+          fi
+          echo "base_sha=$base_sha" >> "$GITHUB_OUTPUT"
+
+  verify:
+    name: Seed from main
+    needs: context
+    permissions:
+      contents: read
+    uses: ./.github/workflows/verify.yml
+    with:
+      base_sha: ${{ needs.context.outputs.base_sha }}
+      head_sha: ${{ github.sha }}
+      requested_scope: affected
+      cache_write: true

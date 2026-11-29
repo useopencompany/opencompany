@@ -245,8 +245,39 @@ jobs:
             ~/.bun/install/cache
           key: verify-test-${{ runner.os }}-${{ hashFiles('bun.lock') }}-${{ inputs.head_sha }}
 
+  # On main the build job only seeds the dependency cache, keyed by `bun.lock`. PR runs
+  # already validated the build itself, so main skips it unless the lockfile changed.
+  lockfile:
+    name: Detect lockfile change
+    if: ${{ inputs.cache_write }}
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 5
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+    steps:
+      - name: Checkout verification commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Compare bun.lock between base and head
+        id: diff
+        env:
+          BASE_SHA: ${{ inputs.base_sha }}
+          HEAD_SHA: ${{ inputs.head_sha }}
+        run: |
+          changed=true
+          if git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null &&
+            git diff --quiet "$BASE_SHA" "$HEAD_SHA" -- bun.lock; then
+            changed=false
+          fi
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build
+    needs: lockfile
+    if: ${{ !cancelled() && (needs.lockfile.result == 'skipped' || needs.lockfile.outputs.changed == 'true') }}
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 30
     env:

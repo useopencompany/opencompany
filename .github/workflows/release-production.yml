@@ -23,13 +23,9 @@ permissions:
 
 jobs:
   context:
-    name: Resolve release context
+    name: Require a main release
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    outputs:
-      base_sha: ${{ steps.base.outputs.base_sha }}
-    env:
-      RELEASE_SHA: ${{ github.sha }}
     steps:
       - name: Require manual releases to run from main
         if: ${{ github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' }}
@@ -37,39 +33,12 @@ jobs:
           echo "::error::Production releases must run from main. Current ref: $GITHUB_REF"
           exit 1
 
-      - name: Checkout release commit
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ env.RELEASE_SHA }}
-          fetch-depth: 2
-          persist-credentials: false
-
-      - name: Resolve verification base
-        id: base
-        env:
-          EVENT_BEFORE: ${{ github.event.before }}
-        run: |
-          base_sha="$EVENT_BEFORE"
-          if [[ ! "$base_sha" =~ ^[a-f0-9]{40}$ || "$base_sha" == "0000000000000000000000000000000000000000" ]]; then
-            base_sha="$(git rev-parse "$RELEASE_SHA^" 2>/dev/null || printf '%s' "$RELEASE_SHA")"
-          fi
-          echo "base_sha=$base_sha" >> "$GITHUB_OUTPUT"
-
-  verify:
-    name: Verify main
-    needs: context
-    permissions:
-      contents: read
-    uses: ./.github/workflows/verify.yml
-    with:
-      base_sha: ${{ needs.context.outputs.base_sha }}
-      head_sha: ${{ github.sha }}
-      requested_scope: affected
-      cache_write: true
-
+  # No verification job here. The `Protect main` ruleset has no bypass actors and requires an
+  # up-to-date `PR gate`, so the merged tree matches the gated head whatever the merge method.
+  # `seed-caches.yml` reruns the verifier on main only to write the caches PR runs restore.
   plan:
     name: Plan production release
-    needs: verify
+    needs: context
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 15
     permissions:

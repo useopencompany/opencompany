@@ -6,6 +6,7 @@ const workflowDirectory = new URL("../../.github/workflows/", import.meta.url);
 const pullRequestWorkflowUrl = new URL("ci.yml", workflowDirectory);
 const verifyWorkflowUrl = new URL("verify.yml", workflowDirectory);
 const releaseWorkflowUrl = new URL("release-production.yml", workflowDirectory);
+const seedCachesWorkflowUrl = new URL("seed-caches.yml", workflowDirectory);
 const desktopReleaseWorkflowUrl = new URL("release-desktop.yml", workflowDirectory);
 const kamalCommandWorkflowUrl = new URL("kamal-command.yml", workflowDirectory);
 const runnerCertificateWorkflowUrl = new URL("renew-runner-cert.yml", workflowDirectory);
@@ -160,16 +161,46 @@ test("the PR gate aggregates every direct gate job", async () => {
   assert.match(workflow, /join\(needs\.\*\.result/u);
 });
 
-test("production verifies main before entering the privileged release job", async () => {
+test("production releases only from trusted main events", async () => {
   const workflow = await readFile(releaseWorkflowUrl, "utf8");
 
   assert.match(workflow, /^on:\n\s+push:\n\s+branches: \[main\]\n\s+workflow_dispatch:/mu);
-  assert.match(workflow, /uses: \.\/\.github\/workflows\/verify\.yml/u);
-  assert.match(workflow, /head_sha: \$\{\{ github\.sha \}\}/u);
   assert.match(workflow, /environment: production/u);
   assert.doesNotMatch(workflow, /pull_request_target:/u);
   assert.doesNotMatch(workflow, /pull_request:/u);
   assert.doesNotMatch(workflow, /workflow_run:/u);
+});
+
+test("main seeds the PR caches once per burst of merges", async () => {
+  const workflow = await readFile(seedCachesWorkflowUrl, "utf8");
+
+  assert.match(workflow, /^on:\n {2}push:\n {4}branches: \[main\]\n\n/mu);
+  assert.match(workflow, /^permissions:\n {2}contents: read$/mu);
+  assert.match(workflow, /^concurrency:\n {2}group: seed-caches\n {2}cancel-in-progress: true$/mu);
+  assert.match(workflow, /uses: \.\/\.github\/workflows\/verify\.yml/u);
+  assert.match(workflow, /head_sha: \$\{\{ github\.sha \}\}/u);
+  assert.match(workflow, /cache_write: true/u);
+  for (const forbidden of [
+    /pull_request/u,
+    /workflow_run:/u,
+    /workflow_dispatch:/u,
+    /\$\{\{\s*secrets\./u,
+    /^\s*environment:/mu,
+  ]) {
+    assert.doesNotMatch(workflow, forbidden);
+  }
+});
+
+test("main skips the build job unless bun.lock changed", async () => {
+  const verifier = await readFile(verifyWorkflowUrl, "utf8");
+
+  assert.match(verifier, /^ {2}lockfile:\n[\s\S]*?^ {4}if: \$\{\{ inputs\.cache_write \}\}$/mu);
+  assert.match(verifier, /git diff --quiet "\$BASE_SHA" "\$HEAD_SHA" -- bun\.lock/u);
+  // PR runs skip `lockfile`, and that skip must still run the build.
+  assert.match(
+    verifier,
+    /^ {2}build:\n {4}name: Build\n {4}needs: lockfile\n {4}if: \$\{\{ !cancelled\(\) && \(needs\.lockfile\.result == 'skipped' \|\| needs\.lockfile\.outputs\.changed == 'true'\) \}\}$/mu,
+  );
 });
 
 test("production Kamal command input never executes through a shell", async () => {

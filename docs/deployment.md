@@ -21,13 +21,12 @@ server, the Kamal configs, the runner certificate and manual Kamal commands.
 
 ## Release flow
 
-Merges to `main` trigger the credential-free reusable verification suite before production planning
-or credentials are available. The suite uses the merge's exact before/after range and runs affected
-packages, except that workflow, lockfile, toolchain, and workspace-graph changes force the full
-suite. Production cannot begin unless that exact `main` commit passes policy, static, test, build,
-and secret-scan jobs.
+Merges to `main` go straight to release planning. Verification happens before the merge: the
+`Protect main` ruleset has no bypass actors and requires an up-to-date `PR gate`, so the tree on
+`main` is the exact tree the gate passed. A separate `seed-caches.yml` run on `main`
+repeats the verifier only to write CI caches and never blocks a release.
 
-After verification, the workflow calculates each surface from its own last successful GitHub
+The workflow calculates each surface from its own last successful GitHub
 deployment. This means an API success remains recorded even when the runner fails, and the next run
 retries only the runner and any downstream web release that was blocked. The six deployment-state
 environments are `production-database`, `production-api`, `production-runner`,

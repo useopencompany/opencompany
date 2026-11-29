@@ -43,7 +43,8 @@ revisit the policy separately after designing a credential-free, cache-safe publ
 - no secrets, OIDC, deployment permissions, or GitHub write permissions;
 - no production environment or self-hosted runner;
 - `persist-credentials: false` on every checkout;
-- cache restore for PRs, with cache save restricted to trusted `main` release runs;
+- cache restore for PRs, with cache save restricted to the trusted `main` run in
+  `.github/workflows/seed-caches.yml`;
 - third-party actions pinned to full commit SHAs;
 - a full dependency audit with no ignored advisories, in addition to review of dependency changes; and
 - a single required `PR gate` result that fails unless every verification job succeeds.
@@ -59,8 +60,16 @@ credentials in the protected `production` environment and uploads a draft GitHub
 publishes that release only when the operator asks it to.
 
 `.github/workflows/release-production.yml` is a separate trusted path. It only accepts `push` to
-`main` or `workflow_dispatch`, verifies the selected commit before the privileged job, and scopes
-deployment permission and production secrets to the production release job.
+`main` or `workflow_dispatch` and scopes deployment permission and production secrets to the
+production release job. It doesn't rerun verification. `Protect main` has no bypass actors and
+requires `PR gate` to pass on a head that already contains `main`, so the merged tree is the one the
+gate passed, whatever the merge method. Adding a bypass actor or dropping the up-to-date requirement
+means restoring a verify job before `plan`.
+
+`.github/workflows/seed-caches.yml` reruns the verifier on each push to `main` only to write the
+caches PR runs restore. It shares one concurrency group with `cancel-in-progress`, so a burst of
+merges seeds once from the newest commit. Its build job runs only when `bun.lock` changed, because
+on `main` that job exists to seed the dependency cache.
 
 ## Review and production policy
 

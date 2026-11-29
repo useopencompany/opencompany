@@ -15,13 +15,15 @@ test("disables Vercel Git deployments for every CI-owned project", async () => {
   }
 });
 
-test("verifies the exact main commit before release planning and production", async () => {
+test("plans the release straight from the PR-gated main commit", async () => {
   const workflow = await readFile(workflowUrl, "utf8");
 
-  assertStepOrder(workflow, ["context:", "verify:", "plan:", "release:"]);
-  assert.match(workflow, /uses: \.\/\.github\/workflows\/verify\.yml/u);
-  assert.match(workflow, /head_sha: \$\{\{ github\.sha \}\}/u);
-  assert.match(workflow, /^ {2}plan:\n[\s\S]*?needs: verify/mu);
+  // `Protect main` has no bypass actors and requires an up-to-date `PR gate`, so main's tree is
+  // the one the gate verified. `seed-caches.yml` owns the main rerun.
+  assertStepOrder(workflow, ["context:", "plan:", "release:"]);
+  assert.doesNotMatch(workflow, /^ {2}verify:$/mu);
+  assert.doesNotMatch(workflow, /workflows\/verify\.yml/u);
+  assert.match(workflow, /^ {2}plan:\n[\s\S]*?needs: context/mu);
   assert.match(workflow, /^ {2}release:\n[\s\S]*?needs: \[plan, build-images\]/mu);
   assert.doesNotMatch(workflow, /workflow_run:/u);
 });
