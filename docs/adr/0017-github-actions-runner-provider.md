@@ -103,22 +103,3 @@ Reopen this decision if any of these become true:
 Absent one of those, a migration is churn: every `runs-on` in four workflows, a re-pinned cache
 story, and a new vendor in the trust boundary described in [CI security](../ci-security.md), in
 exchange for no measured latency win.
-
-## Amendment 2026-11-29: light jobs on GitHub-hosted runners
-
-Four jobs moved to GitHub's `ubuntu-24.04` runners: `dependency-review` in `ci.yml`, `policy` and
-`secrets` in `verify.yml`, and `context` in `release-production.yml`. Each one finishes in seconds
-or runs beside the slower `Build` and `Test` jobs, so the PR gate's wall-clock stays the same. The
-heavy jobs and the release's `plan` job stay on Blacksmith, because `plan` runs an uncached
-`bun install` on the release's critical path.
-
-The label is `ubuntu-24.04`, not `ubuntu-latest`. `ubuntu-latest` now resolves to 26.04, which ships
-a different Node and Ruby. `policy` runs its scripts on the image's Node and `kamal config` on the
-image's Ruby. Pinning 24.04 keeps these jobs on the same Ubuntu release as the Blacksmith jobs next
-to them.
-
-This changes the cache claim above. `policy` now stores its cache in GitHub's repository cache,
-which has a 10 GB quota shared with CodeQL. Its old entry was about 1.5 GB per main commit, so it
-now caches only `~/.bun/install/cache`, uses one key per `bun.lock` hash, and saves only on a miss.
-`policy` runs no Turbo task, so dropping `.turbo` loses nothing. Every other `verify-*` entry is
-still served by Blacksmith.
