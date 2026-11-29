@@ -42,9 +42,8 @@ async function main() {
   if (missing.length > 0) {
     throw new Error(`Missing ${surface} Vercel production env keys: ${missing.join(", ")}`);
   }
-  if (surface === "web") {
-    await validateWebEnvironment(projectId, envs, teamId, token);
-  }
+  const webOtlpConfig =
+    surface === "web" ? await validateWebEnvironment(projectId, envs, teamId, token) : null;
 
   cleanVercelWorkDirectory();
   writeFileSync(
@@ -85,6 +84,9 @@ async function main() {
   cleanVercelWorkDirectory();
   writeOutput("prepared_dir", destination);
   console.log(`Prepared ${surface} Vercel output at a runner-local path.`);
+  if (webOtlpConfig) {
+    await verifyOtlpTraceExporter(webOtlpConfig);
+  }
 }
 
 async function validateWebEnvironment(projectId, envs, teamId, token) {
@@ -120,7 +122,7 @@ async function validateWebEnvironment(projectId, envs, teamId, token) {
     token,
     key: "OPENCOMPANY_OTEL_EXPORTER_OTLP_HEADERS",
   });
-  await verifyOtlpTraceExporter({ endpoint, serializedHeaders });
+  return { endpoint, serializedHeaders };
 }
 
 async function readProductionEnvironmentValue({ projectId, entries, teamId, token, key }) {
