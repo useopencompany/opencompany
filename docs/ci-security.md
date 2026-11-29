@@ -66,20 +66,26 @@ requires `PR gate` to pass on a head that already contains `main`, so the merged
 gate passed, whatever the merge method. Adding a bypass actor or dropping the up-to-date requirement
 means restoring a verify job before `plan`.
 
+Two gaps remain. `PR gate` also runs for pull requests into `feat/**` and attaches to the head SHA,
+so a head that never ran against `main` could carry a passing result from a `feat/**` run. The
+dependency audit also depends on the advisory database, so an advisory published between the gate
+and the merge doesn't block the release.
+
 `.github/workflows/seed-caches.yml` reruns the verifier on each push to `main` only to write the
 caches PR runs restore. It shares one concurrency group with `cancel-in-progress`, so a burst of
-merges seeds once from the newest commit. Its build job runs only when `bun.lock` changed, because
-on `main` that job exists to seed the dependency cache.
+merges seeds once from the newest commit, at full scope so commits from cancelled runs aren't
+skipped. The policy job seeds the lockfile-keyed dependency cache that the build job restores, and
+the build job itself doesn't run there because the gate already built that tree.
 
 ## Review and production policy
 
-The live `main` policy was verified on 2026-09-07 and is split across two active rulesets so review
+The live `main` policy was verified on 2026-11-25 and is split across two active rulesets so review
 speed does not weaken repository integrity:
 
 - `Protect main` blocks branch deletion and force pushes and requires an up-to-date `PR gate`. It
   has no bypass actors.
 - `Require PR review` requires one approving CODEOWNER review, dismisses stale approvals after new
-  commits, and requires review conversations to be resolved. `louismorgner` and `MonsterDeveloper`
+  commits, requires review conversations to be resolved, and allows only squash merges. `louismorgner` and `MonsterDeveloper`
   are its only bypass actors, both in PR-only mode.
 - The opencompany GitHub App is not a separate bypass actor. Its current user access tokens act as
   the connected GitHub user, so agent work inherits that user's repository access and review bypass.

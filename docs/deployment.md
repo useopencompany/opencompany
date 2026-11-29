@@ -69,8 +69,8 @@ surface. A database trigger also records Company revision grants for installs an
 old instance during that window. A failed or partial backend release leaves the activation closed
 and the database surface unfinished so the next release retries it.
 
-Manual dispatch from `main` forces the requested surfaces through the same verification, preflight,
-deployment, and health checks. Do not bypass preflight or branch protection. The API and runner
+Manual dispatch from `main` forces the requested surfaces through the same preflight, deployment,
+and health checks. Do not bypass preflight or branch protection. The API and runner
 toggles can leave the API or runner on its current deployment only when nothing since that surface's
 last successful SHA changes it; planning fails otherwise. Turning off `redeploy_sites` deploys web,
 marketing and docs only when they changed since their last successful release, as a push does. The

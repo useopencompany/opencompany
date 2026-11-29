@@ -20,10 +20,15 @@ test("plans the release straight from the PR-gated main commit", async () => {
 
   // `Protect main` has no bypass actors and requires an up-to-date `PR gate`, so main's tree is
   // the one the gate verified. `seed-caches.yml` owns the main rerun.
-  assertStepOrder(workflow, ["context:", "plan:", "release:"]);
-  assert.doesNotMatch(workflow, /^ {2}verify:$/mu);
+  assertStepOrder(workflow, ["plan:", "release:"]);
+  assert.doesNotMatch(workflow, /^ {2}(?:verify|context):$/mu);
   assert.doesNotMatch(workflow, /workflows\/verify\.yml/u);
-  assert.match(workflow, /^ {2}plan:\n[\s\S]*?needs: context/mu);
+  const plan = jobBlock(workflow, "plan");
+  assert.doesNotMatch(plan, /^ {4}needs:/mu);
+  assert.match(
+    plan,
+    /steps:\n {6}- name: Require manual releases to run from main\n {8}if: \$\{\{ github\.event_name == 'workflow_dispatch' && github\.ref != 'refs\/heads\/main' \}\}/u,
+  );
   assert.match(workflow, /^ {2}release:\n[\s\S]*?needs: \[plan, build-images\]/mu);
   assert.doesNotMatch(workflow, /workflow_run:/u);
 });

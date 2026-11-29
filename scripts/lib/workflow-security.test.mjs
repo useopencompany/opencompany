@@ -82,6 +82,9 @@ test("the pull request path remains credential-free", async () => {
   assert.match(verifier, /actions\/cache\/restore@[a-f0-9]{40}/u);
   assert.match(verifier, /actions\/cache\/save@[a-f0-9]{40}/u);
   assert.match(verifier, /inputs\.cache_write/u);
+  // The verifier skips the build job on trusted cache-writing runs, so the gate must never ask.
+  assert.match(caller, /^ {6}cache_write: false$/mu);
+  assert.doesNotMatch(caller, /cache_write: true/u);
   assert.match(verifier, /github\.ref == 'refs\/heads\/main'/u);
   assert.match(verifier, /trufflesecurity\/trufflehog@[a-f0-9]{40}/u);
   assert.doesNotMatch(verifier, /^\s+version:/mu);
@@ -101,7 +104,7 @@ test("cache restore and save use the same pinned action release", async () => {
   assert.equal(new Set([...restoreRefs, ...saveRefs]).size, 1);
 });
 
-async function readVerifyCacheSteps(jobId) {
+async function readVerifyCacheSteps(jobId, expectedCount) {
   const verifier = await readFile(verifyWorkflowUrl, "utf8");
   const header = `\n  ${jobId}:\n`;
   const start = verifier.indexOf(header);
@@ -115,21 +118,25 @@ async function readVerifyCacheSteps(jobId) {
   const cacheSteps = steps
     .map((step) => step.groups?.body ?? "")
     .filter((body) => body.includes("actions/cache/"));
-  assert.equal(cacheSteps.length, 2, `the ${jobId} job must restore and save exactly one cache`);
+  assert.equal(cacheSteps.length, expectedCount, `the ${jobId} job has unexpected cache steps`);
   return cacheSteps;
 }
 
 test("the build job caches dependencies without Turbo build artifacts", async () => {
-  for (const body of await readVerifyCacheSteps("build")) {
-    // Restoring built `.turbo` artifacts cost more than rebuilding them. The dependency
-    // cache keeps `bun install` at a couple of seconds and is the only entry worth paying for.
-    assert.doesNotMatch(body, /^\s+\.turbo\s*$/mu, "the build job must not cache .turbo");
-    assert.match(body, /path: ~\/\.bun\/install\/cache/u);
-  }
+  const [body] = await readVerifyCacheSteps("build", 1);
+  // Restoring built `.turbo` artifacts cost more than rebuilding them. The dependency
+  // cache keeps `bun install` at a couple of seconds and is the only entry worth paying for.
+  assert.match(body, /actions\/cache\/restore@/u);
+  assert.doesNotMatch(body, /^\s+\.turbo\s*$/mu, "the build job must not cache .turbo");
+  assert.match(body, /path: ~\/\.bun\/install\/cache/u);
+  assert.match(
+    body,
+    /key: verify-deps-\$\{\{ runner\.os \}\}-\$\{\{ hashFiles\('bun\.lock'\) \}\}\n/u,
+  );
 });
 
 test("the policy job keeps one dependency cache entry per lockfile", async () => {
-  const [restore, save] = await readVerifyCacheSteps("policy");
+  const [restore, save] = await readVerifyCacheSteps("policy", 2);
   // Policy runs on a GitHub-hosted runner, so its entries share the repository's 10 GB quota
   // with CodeQL. A per-commit key or a `.turbo` path would evict those databases within days.
   for (const body of [restore, save]) {
@@ -179,6 +186,8 @@ test("main seeds the PR caches once per burst of merges", async () => {
   assert.match(workflow, /^concurrency:\n {2}group: seed-caches\n {2}cancel-in-progress: true$/mu);
   assert.match(workflow, /uses: \.\/\.github\/workflows\/verify\.yml/u);
   assert.match(workflow, /head_sha: \$\{\{ github\.sha \}\}/u);
+  assert.match(workflow, /base_sha: \$\{\{ github\.event\.before \}\}/u);
+  assert.match(workflow, /requested_scope: full/u);
   assert.match(workflow, /cache_write: true/u);
   for (const forbidden of [
     /pull_request/u,
@@ -191,16 +200,21 @@ test("main seeds the PR caches once per burst of merges", async () => {
   }
 });
 
-test("main skips the build job unless bun.lock changed", async () => {
+test("trusted main runs seed the dependency cache and skip the build", async () => {
   const verifier = await readFile(verifyWorkflowUrl, "utf8");
+  const trusted =
+    "inputs.cache_write && github.event_name == 'push' && github.ref == 'refs/heads/main'";
 
-  assert.match(verifier, /^ {2}lockfile:\n[\s\S]*?^ {4}if: \$\{\{ inputs\.cache_write \}\}$/mu);
-  assert.match(verifier, /git diff --quiet "\$BASE_SHA" "\$HEAD_SHA" -- bun\.lock/u);
-  // PR runs skip `lockfile`, and that skip must still run the build.
-  assert.match(
-    verifier,
-    /^ {2}build:\n {4}name: Build\n {4}needs: lockfile\n {4}if: \$\{\{ !cancelled\(\) && \(needs\.lockfile\.result == 'skipped' \|\| needs\.lockfile\.outputs\.changed == 'true'\) \}\}$/mu,
+  // A caller's input alone must not drop the build job from the PR gate.
+  assert.ok(verifier.includes(`  build:\n    name: Build\n    if: \${{ !(${trusted}) }}\n`));
+  assert.ok(verifier.includes(`        id: deps\n        if: \${{ ${trusted} }}\n`));
+  assert.match(verifier, /lookup-only: true/u);
+  assert.ok(
+    verifier.includes(
+      `if: \${{ success() && ${trusted} && steps.deps.outputs.cache-hit != 'true' }}`,
+    ),
   );
+  assert.doesNotMatch(verifier, /workflow_dispatch/u);
 });
 
 test("production Kamal command input never executes through a shell", async () => {

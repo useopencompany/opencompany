@@ -24,7 +24,8 @@ on:
 
 # This workflow executes repository code and is called by untrusted pull requests.
 # It must remain credential-free. Cache writes are additionally restricted to a
-# trusted main event in every save step, even if a caller supplies a bad input.
+# trusted main push in every save step, even if a caller supplies a bad input. The
+# same trusted check, not the input alone, decides when the build job is skipped.
 permissions:
   contents: read
 
@@ -125,7 +126,7 @@ jobs:
           done
 
       - name: Save trusted policy dependency cache
-        if: ${{ success() && steps.cache.outputs.cache-hit != 'true' && inputs.cache_write && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' }}
+        if: ${{ success() && steps.cache.outputs.cache-hit != 'true' && inputs.cache_write && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.bun/install/cache
@@ -168,6 +169,19 @@ jobs:
             verify-static-${{ runner.os }}-${{ hashFiles('bun.lock') }}-
             verify-static-${{ runner.os }}-
 
+      # The build job restores this lockfile-keyed entry but is skipped on the main runs that
+      # may write caches, so this job seeds it. Both run on Blacksmith, which serves their
+      # caches, unlike the GitHub-hosted policy job. The lookup lets the save below leave an
+      # existing entry alone.
+      - name: Look up the build dependency cache for this lockfile
+        id: deps
+        if: ${{ inputs.cache_write && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: verify-deps-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          lookup-only: true
+
       - name: Install dependencies from the lockfile
         run: bun install --frozen-lockfile
 
@@ -180,13 +194,20 @@ jobs:
           bun --bun turbo run lint typecheck --concurrency=2 "${scope_args[@]}"
 
       - name: Save trusted static caches
-        if: ${{ success() && inputs.cache_write && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' }}
+        if: ${{ success() && inputs.cache_write && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             .turbo
             ~/.bun/install/cache
           key: verify-static-${{ runner.os }}-${{ hashFiles('bun.lock') }}-${{ inputs.head_sha }}
+
+      - name: Save trusted build dependency cache
+        if: ${{ success() && inputs.cache_write && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.deps.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: verify-deps-${{ runner.os }}-${{ hashFiles('bun.lock') }}
 
   test:
     name: Test
@@ -237,7 +258,7 @@ jobs:
           bun turbo run test --concurrency=2 "${scope_args[@]}" -- --maxWorkers=2
 
       - name: Save trusted test caches
-        if: ${{ success() && inputs.cache_write && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' }}
+        if: ${{ success() && inputs.cache_write && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -245,39 +266,11 @@ jobs:
             ~/.bun/install/cache
           key: verify-test-${{ runner.os }}-${{ hashFiles('bun.lock') }}-${{ inputs.head_sha }}
 
-  # On main the build job only seeds the dependency cache, keyed by `bun.lock`. PR runs
-  # already validated the build itself, so main skips it unless the lockfile changed.
-  lockfile:
-    name: Detect lockfile change
-    if: ${{ inputs.cache_write }}
-    runs-on: blacksmith-4vcpu-ubuntu-2404
-    timeout-minutes: 5
-    outputs:
-      changed: ${{ steps.diff.outputs.changed }}
-    steps:
-      - name: Checkout verification commit
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Compare bun.lock between base and head
-        id: diff
-        env:
-          BASE_SHA: ${{ inputs.base_sha }}
-          HEAD_SHA: ${{ inputs.head_sha }}
-        run: |
-          changed=true
-          if git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null &&
-            git diff --quiet "$BASE_SHA" "$HEAD_SHA" -- bun.lock; then
-            changed=false
-          fi
-          echo "changed=$changed" >> "$GITHUB_OUTPUT"
-
+  # The PR gate already proved this tree builds, and this job writes no cache, so a
+  # cache-seeding main run has nothing to gain from it.
   build:
     name: Build
-    needs: lockfile
-    if: ${{ !cancelled() && (needs.lockfile.result == 'skipped' || needs.lockfile.outputs.changed == 'true') }}
+    if: ${{ !(inputs.cache_write && github.event_name == 'push' && github.ref == 'refs/heads/main') }}
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 30
     env:
@@ -312,10 +305,9 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.bun/install/cache
-          key: verify-build-${{ runner.os }}-${{ hashFiles('bun.lock') }}-${{ inputs.head_sha }}
+          key: verify-deps-${{ runner.os }}-${{ hashFiles('bun.lock') }}
           restore-keys: |
-            verify-build-${{ runner.os }}-${{ hashFiles('bun.lock') }}-
-            verify-build-${{ runner.os }}-
+            verify-deps-${{ runner.os }}-
 
       - name: Install dependencies from the lockfile
         run: bun install --frozen-lockfile
@@ -373,13 +365,6 @@ jobs:
               console.log("Runner image document extraction smoke test passed.");
             '
           fi
-
-      - name: Save trusted build dependency cache
-        if: ${{ success() && inputs.cache_write && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.bun/install/cache
-          key: verify-build-${{ runner.os }}-${{ hashFiles('bun.lock') }}-${{ inputs.head_sha }}
 
   secrets:
     name: Secret scan
