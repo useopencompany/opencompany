@@ -34,6 +34,15 @@ export default async function proxy(request: NextRequest) {
     return NextResponse.redirect(localHttpsRedirect);
   }
 
+  // Next parses multipart App Router posts before page code can handle them. A missing boundary
+  // throws there and turns an invalid client request into a 500, so reject it at the edge.
+  if (hasMissingMultipartBoundary(request)) {
+    return new NextResponse(null, {
+      status: 400,
+      headers: { "cache-control": "no-store" },
+    });
+  }
+
   // Next treats multipart posts to App Router pages as Server Actions, then turns an opaque or
   // mismatched Origin into a 500. Reject those requests before they reach the renderer.
   if (isUntrustedAuthPagePost(request)) {
@@ -74,6 +83,18 @@ export function isUnauthenticatedPath(pathname: string) {
     UNAUTHENTICATED_PATHS.has(pathname) ||
     UNAUTHENTICATED_PREFIXES.some((prefix) => pathname.startsWith(prefix))
   );
+}
+
+export function hasMissingMultipartBoundary(request: Pick<NextRequest, "headers" | "method">) {
+  if (request.method !== "POST") return false;
+
+  const contentType = request.headers.get("content-type");
+  if (!contentType) return false;
+
+  const [mediaType] = contentType.split(";", 1);
+  if (mediaType?.trim().toLowerCase() !== "multipart/form-data") return false;
+
+  return !/(?:^|;)\s*boundary\s*=\s*(?:"[^"\r\n]+"|[^;\s]+)/i.test(contentType);
 }
 
 export function isUntrustedAuthPagePost(
