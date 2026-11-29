@@ -24,7 +24,7 @@ permissions:
 jobs:
   context:
     name: Resolve release context
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       base_sha: ${{ steps.base.outputs.base_sha }}

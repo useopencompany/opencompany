@@ -100,27 +100,45 @@ test("cache restore and save use the same pinned action release", async () => {
   assert.equal(new Set([...restoreRefs, ...saveRefs]).size, 1);
 });
 
-test("the build job caches dependencies without Turbo build artifacts", async () => {
+async function readVerifyCacheSteps(jobId) {
   const verifier = await readFile(verifyWorkflowUrl, "utf8");
-  const header = "\n  build:\n";
+  const header = `\n  ${jobId}:\n`;
   const start = verifier.indexOf(header);
-  assert.notEqual(start, -1, "the verifier must define a `build` job");
+  assert.notEqual(start, -1, `the verifier must define a \`${jobId}\` job`);
   const bodyStart = start + header.length;
   const next = verifier.slice(bodyStart).search(/^ {2}[a-z][\w-]*:$/mu);
-  assert.notEqual(next, -1, "the `build` job must be followed by another job");
-  const buildJob = verifier.slice(bodyStart, bodyStart + next);
+  assert.notEqual(next, -1, `the \`${jobId}\` job must be followed by another job`);
+  const job = verifier.slice(bodyStart, bodyStart + next);
 
-  const steps = [...buildJob.matchAll(/\n {6}- name: [^\n]*\n(?<body>(?: {8}[^\n]*\n)*)/gu)];
-  const cacheSteps = steps.filter((step) => (step.groups?.body ?? "").includes("actions/cache/"));
-  assert.equal(cacheSteps.length, 2, "the build job must restore and save exactly one cache");
+  const steps = [...job.matchAll(/\n {6}- name: [^\n]*\n(?<body>(?: {8}[^\n]*\n)*)/gu)];
+  const cacheSteps = steps
+    .map((step) => step.groups?.body ?? "")
+    .filter((body) => body.includes("actions/cache/"));
+  assert.equal(cacheSteps.length, 2, `the ${jobId} job must restore and save exactly one cache`);
+  return cacheSteps;
+}
 
-  for (const step of cacheSteps) {
+test("the build job caches dependencies without Turbo build artifacts", async () => {
+  for (const body of await readVerifyCacheSteps("build")) {
     // Restoring built `.turbo` artifacts cost more than rebuilding them. The dependency
     // cache keeps `bun install` at a couple of seconds and is the only entry worth paying for.
-    const body = step.groups?.body ?? "";
     assert.doesNotMatch(body, /^\s+\.turbo\s*$/mu, "the build job must not cache .turbo");
     assert.match(body, /path: ~\/\.bun\/install\/cache/u);
   }
+});
+
+test("the policy job keeps one dependency cache entry per lockfile", async () => {
+  const [restore, save] = await readVerifyCacheSteps("policy");
+  // Policy runs on a GitHub-hosted runner, so its entries share the repository's 10 GB quota
+  // with CodeQL. A per-commit key or a `.turbo` path would evict those databases within days.
+  for (const body of [restore, save]) {
+    assert.match(body, /path: ~\/\.bun\/install\/cache$/mu);
+    assert.match(
+      body,
+      /key: verify-policy-\$\{\{ runner\.os \}\}-\$\{\{ hashFiles\('bun\.lock'\) \}\}$/mu,
+    );
+  }
+  assert.match(save, /steps\.cache\.outputs\.cache-hit != 'true'/u, "save only on a cache miss");
 });
 
 test("the PR gate aggregates every direct gate job", async () => {
