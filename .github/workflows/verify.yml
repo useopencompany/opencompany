@@ -24,8 +24,7 @@ on:
 
 # This workflow executes repository code and is called by untrusted pull requests.
 # It must remain credential-free. Cache writes are additionally restricted to a
-# trusted main push in every save step, even if a caller supplies a bad input. The
-# same trusted check, not the input alone, decides when the build job is skipped.
+# trusted main push in every save step, even if a caller supplies a bad input.
 permissions:
   contents: read
 
@@ -267,7 +266,9 @@ jobs:
           key: verify-test-${{ runner.os }}-${{ hashFiles('bun.lock') }}-${{ inputs.head_sha }}
 
   # The PR gate already proved this tree builds, and this job writes no cache, so a
-  # cache-seeding main run has nothing to gain from it.
+  # cache-seeding main run has nothing to gain from it. The skip repeats the save steps'
+  # trusted main push check, because the `cache_write` input alone would let a caller drop
+  # Build from the PR gate.
   build:
     name: Build
     if: ${{ !(inputs.cache_write && github.event_name == 'push' && github.ref == 'refs/heads/main') }}

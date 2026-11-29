@@ -5,12 +5,12 @@ on:
     branches: [main]
 
 # PR runs restore caches but may never write them, so main is the only place they are
-# seeded. Production releases don't run the verifier, because the `Protect main` ruleset
-# already required an up-to-date `PR gate` for this exact tree. A burst of merges seeds once,
-# from the newest commit, instead of once per merge.
+# seeded. This run gates nothing. `release-production.yml` explains why a release doesn't
+# wait for it.
 permissions:
   contents: read
 
+# A burst of merges seeds once, from the newest commit, instead of once per merge.
 concurrency:
   group: seed-caches
   cancel-in-progress: true
@@ -25,7 +25,7 @@ jobs:
       # `Protect main` blocks force pushes and deletion, so `before` is always a real commit.
       base_sha: ${{ github.event.before }}
       head_sha: ${{ github.sha }}
-      # A cancelled run leaves the commits it covered unseeded, so an affected range from
-      # `before` would miss them. Full scope restores Turbo hits for everything unchanged.
+      # An affected range from `before` would miss the commits of a cancelled run. Full scope
+      # covers them, and Turbo cache hits keep the unchanged packages cheap.
       requested_scope: full
       cache_write: true

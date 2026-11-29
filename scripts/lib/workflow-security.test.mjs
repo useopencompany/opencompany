@@ -82,7 +82,8 @@ test("the pull request path remains credential-free", async () => {
   assert.match(verifier, /actions\/cache\/restore@[a-f0-9]{40}/u);
   assert.match(verifier, /actions\/cache\/save@[a-f0-9]{40}/u);
   assert.match(verifier, /inputs\.cache_write/u);
-  // The verifier skips the build job on trusted cache-writing runs, so the gate must never ask.
+  // The verifier skips the build job on cache-writing main runs. It also checks for a main
+  // push, but the gate must never ask in the first place.
   assert.match(caller, /^ {6}cache_write: false$/mu);
   assert.doesNotMatch(caller, /cache_write: true/u);
   assert.match(verifier, /github\.ref == 'refs\/heads\/main'/u);
@@ -205,14 +206,20 @@ test("trusted main runs seed the dependency cache and skip the build", async () 
   const trusted =
     "inputs.cache_write && github.event_name == 'push' && github.ref == 'refs/heads/main'";
 
-  // A caller's input alone must not drop the build job from the PR gate.
-  assert.ok(verifier.includes(`  build:\n    name: Build\n    if: \${{ !(${trusted}) }}\n`));
-  assert.ok(verifier.includes(`        id: deps\n        if: \${{ ${trusted} }}\n`));
+  assert.ok(
+    verifier.includes(`  build:\n    name: Build\n    if: \${{ !(${trusted}) }}\n`),
+    "a caller's input alone must not drop the build job from the PR gate",
+  );
+  assert.ok(
+    verifier.includes(`        id: deps\n        if: \${{ ${trusted} }}\n`),
+    "only trusted main runs look up the dependency cache",
+  );
   assert.match(verifier, /lookup-only: true/u);
   assert.ok(
     verifier.includes(
       `if: \${{ success() && ${trusted} && steps.deps.outputs.cache-hit != 'true' }}`,
     ),
+    "the dependency cache is saved only by trusted main runs, and only when the entry is missing",
   );
   assert.doesNotMatch(verifier, /workflow_dispatch/u);
 });

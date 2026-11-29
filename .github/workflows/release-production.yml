@@ -22,11 +22,11 @@ permissions:
   contents: read
 
 jobs:
+  # No verification job runs first. The `Protect main` ruleset has no bypass actors and
+  # requires an up-to-date `PR gate`, so the merged tree matches the gated head whatever the
+  # merge method. `seed-caches.yml` reruns the verifier on main only to write CI caches.
   plan:
     name: Plan production release
-    # No verification job runs first. The `Protect main` ruleset has no bypass actors and
-    # requires an up-to-date `PR gate`, so the merged tree matches the gated head whatever the
-    # merge method. `seed-caches.yml` reruns the verifier on main only to write CI caches.
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 15
     permissions:

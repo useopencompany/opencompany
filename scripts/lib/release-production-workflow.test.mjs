@@ -18,8 +18,8 @@ test("disables Vercel Git deployments for every CI-owned project", async () => {
 test("plans the release straight from the PR-gated main commit", async () => {
   const workflow = await readFile(workflowUrl, "utf8");
 
-  // `Protect main` has no bypass actors and requires an up-to-date `PR gate`, so main's tree is
-  // the one the gate verified. `seed-caches.yml` owns the main rerun.
+  // docs/ci-security.md explains why the PR gate's result covers main's tree.
+  // `seed-caches.yml` owns the rerun on main.
   assertStepOrder(workflow, ["plan:", "release:"]);
   assert.doesNotMatch(workflow, /^ {2}(?:verify|context):$/mu);
   assert.doesNotMatch(workflow, /workflows\/verify\.yml/u);
