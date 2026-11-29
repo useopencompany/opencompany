@@ -492,7 +492,7 @@ jobs:
 
       - name: Run production migrations
         id: migrate
-        if: ${{ steps.current-before-migration.outputs.should_release == 'true' && needs.plan.outputs.database == 'true' && steps.deployment-database.outputs.deployment_id != '' && (needs.plan.outputs.web != 'true' || steps.prepare-web.outcome == 'success') && (needs.plan.outputs.marketing != 'true' || steps.prepare-marketing.outcome == 'success') && (needs.plan.outputs.docs != 'true' || steps.prepare-docs.outcome == 'success') }}
+        if: ${{ steps.current-before-migration.outputs.should_release == 'true' && needs.plan.outputs.database == 'true' && steps.deployment-database.outputs.deployment_id != '' && (needs.plan.outputs.web != 'true' || steps.prepare-web.outputs.prepared_dir != '') && (needs.plan.outputs.marketing != 'true' || steps.prepare-marketing.outcome == 'success') && (needs.plan.outputs.docs != 'true' || steps.prepare-docs.outcome == 'success') }}
         run: bun run db:migrate
 
       - name: Canonicalize wiki path links
