@@ -44,7 +44,7 @@ env:
 jobs:
   policy:
     name: Policy
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - name: Checkout verification commit
@@ -58,16 +58,16 @@ jobs:
         with:
           bun-version: 1.4.2
 
-      - name: Restore policy caches
+      # Policy runs no Turbo task, so it caches only Bun's install cache, one entry per lockfile.
+      # This job runs on a GitHub-hosted runner, where entries count against the repository's
+      # 10 GB cache quota, so a per-commit key would evict the CodeQL databases within days.
+      - name: Restore policy dependency cache
         id: cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: |
-            .turbo
-            ~/.bun/install/cache
-          key: verify-policy-${{ runner.os }}-${{ hashFiles('bun.lock') }}-${{ inputs.head_sha }}
+          path: ~/.bun/install/cache
+          key: verify-policy-${{ runner.os }}-${{ hashFiles('bun.lock') }}
           restore-keys: |
-            verify-policy-${{ runner.os }}-${{ hashFiles('bun.lock') }}-
             verify-policy-${{ runner.os }}-
 
       - name: Install dependencies from the lockfile
@@ -124,14 +124,12 @@ jobs:
             (cd "apps/$app" && env -i PATH="$PATH" HOME="$HOME" kamal config > /dev/null)
           done
 
-      - name: Save trusted policy caches
-        if: ${{ success() && inputs.cache_write && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' }}
+      - name: Save trusted policy dependency cache
+        if: ${{ success() && steps.cache.outputs.cache-hit != 'true' && inputs.cache_write && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: |
-            .turbo
-            ~/.bun/install/cache
-          key: verify-policy-${{ runner.os }}-${{ hashFiles('bun.lock') }}-${{ inputs.head_sha }}
+          path: ~/.bun/install/cache
+          key: verify-policy-${{ runner.os }}-${{ hashFiles('bun.lock') }}
 
   static:
     name: Static
@@ -354,7 +352,7 @@ jobs:
 
   secrets:
     name: Secret scan
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - name: Checkout verification commit
