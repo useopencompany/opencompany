@@ -78,6 +78,45 @@ test("builds Vercel outputs before migrations and rechecks main before deploys",
   );
 });
 
+test("isolates Vercel preparation failures from independent backend releases", async () => {
+  const workflow = await readFile(workflowUrl, "utf8");
+
+  for (const surface of ["web", "marketing", "docs"]) {
+    const preparation = stepBlock(workflow, `Prepare ${surface} deployment`);
+    assert.match(preparation, /continue-on-error: true/u);
+
+    const deployment = stepBlock(
+      workflow,
+      surface === "web" ? "Deploy web" : `Deploy and smoke ${surface}`,
+    );
+    assert.match(deployment, new RegExp(`steps\\.prepare-${surface}\\.outcome == 'success'`, "u"));
+
+    const finalization = stepBlock(workflow, `Finalize ${surface} deployment`);
+    assert.match(
+      finalization,
+      new RegExp(`PREPARE_OUTCOME: \\$\\{\\{ steps\\.prepare-${surface}\\.outcome \\}\\}`, "u"),
+    );
+    assert.match(
+      finalization,
+      /if \[\[ "\$PREPARE_OUTCOME" == "failure" \]\]; then state=failure; fi/u,
+    );
+  }
+
+  const migrations = stepBlock(workflow, "Run production migrations");
+  for (const surface of ["web", "marketing", "docs"]) {
+    assert.match(
+      migrations,
+      new RegExp(
+        `needs\\.plan\\.outputs\\.${surface} != 'true' \\|\\| steps\\.prepare-${surface}\\.outcome == 'success'`,
+        "u",
+      ),
+    );
+  }
+
+  const kamal = stepBlock(workflow, "Deploy and smoke Kamal services");
+  assert.doesNotMatch(kamal, /steps\.prepare-(?:web|marketing|docs)/u);
+});
+
 test("serializes only the production mutation stage", async () => {
   const workflow = await readFile(workflowUrl, "utf8");
   const releaseStart = workflow.indexOf("  release:\n");
@@ -249,6 +288,13 @@ function jobBlock(workflow, job) {
     .find((candidate) => candidate.startsWith(`  ${job}:\n`));
   assert.ok(block, `missing ${job} job`);
   return block;
+}
+
+function stepBlock(workflow, name) {
+  const start = workflow.indexOf(`- name: ${name}`);
+  assert.ok(start >= 0, `missing ${name}`);
+  const end = workflow.indexOf("\n      - name:", start + 1);
+  return workflow.slice(start, end >= 0 ? end : undefined);
 }
 
 function assertStepOrder(workflow, markers) {

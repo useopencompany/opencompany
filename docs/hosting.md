@@ -138,6 +138,11 @@ selects them:
 A release never runs `kamal setup`, so Electric keeps running. The runner deploy takes longest: the
 old container gets up to 300 seconds to drain after the new one passes its health check.
 
+Vercel preparation failures stay scoped to the affected site. Without a database change, an
+independent API or runner release can still deploy and record its successful release while the
+overall workflow reports the blocked site. When a database change is selected, every selected
+Vercel build must prepare successfully before migrations begin.
+
 ## Running a Kamal command
 
 `.github/workflows/kamal-command.yml` runs one Kamal command against production with the release's

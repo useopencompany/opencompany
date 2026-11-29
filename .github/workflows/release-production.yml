@@ -343,16 +343,19 @@ jobs:
       - name: Prepare web deployment
         id: prepare-web
         if: ${{ steps.current-before-prepare.outputs.should_release == 'true' && needs.plan.outputs.web == 'true' }}
+        continue-on-error: true
         run: node scripts/release-vercel-prepare.mjs --surface web
 
       - name: Prepare marketing deployment
         id: prepare-marketing
         if: ${{ steps.current-before-prepare.outputs.should_release == 'true' && needs.plan.outputs.marketing == 'true' }}
+        continue-on-error: true
         run: node scripts/release-vercel-prepare.mjs --surface marketing
 
       - name: Prepare docs deployment
         id: prepare-docs
         if: ${{ steps.current-before-prepare.outputs.should_release == 'true' && needs.plan.outputs.docs == 'true' }}
+        continue-on-error: true
         run: node scripts/release-vercel-prepare.mjs --surface docs
 
       # The fetches above feed preflight through one shared job env. Each `kamal deploy` reads its
@@ -489,7 +492,7 @@ jobs:
 
       - name: Run production migrations
         id: migrate
-        if: ${{ steps.current-before-migration.outputs.should_release == 'true' && needs.plan.outputs.database == 'true' && steps.deployment-database.outputs.deployment_id != '' }}
+        if: ${{ steps.current-before-migration.outputs.should_release == 'true' && needs.plan.outputs.database == 'true' && steps.deployment-database.outputs.deployment_id != '' && (needs.plan.outputs.web != 'true' || steps.prepare-web.outcome == 'success') && (needs.plan.outputs.marketing != 'true' || steps.prepare-marketing.outcome == 'success') && (needs.plan.outputs.docs != 'true' || steps.prepare-docs.outcome == 'success') }}
         run: bun run db:migrate
 
       - name: Canonicalize wiki path links
@@ -504,7 +507,7 @@ jobs:
 
       - name: Deploy and smoke marketing
         id: deploy-marketing
-        if: ${{ always() && !cancelled() && steps.current-before-deploy.outputs.should_release == 'true' && needs.plan.outputs.marketing == 'true' && steps.deployment-marketing.outputs.deployment_id != '' }}
+        if: ${{ always() && !cancelled() && steps.current-before-deploy.outputs.should_release == 'true' && needs.plan.outputs.marketing == 'true' && steps.prepare-marketing.outcome == 'success' && steps.deployment-marketing.outputs.deployment_id != '' }}
         run: >-
           node scripts/release-vercel-deploy.mjs
           --label marketing
@@ -514,7 +517,7 @@ jobs:
 
       - name: Deploy and smoke docs
         id: deploy-docs
-        if: ${{ always() && !cancelled() && steps.current-before-deploy.outputs.should_release == 'true' && needs.plan.outputs.docs == 'true' && steps.deployment-docs.outputs.deployment_id != '' }}
+        if: ${{ always() && !cancelled() && steps.current-before-deploy.outputs.should_release == 'true' && needs.plan.outputs.docs == 'true' && steps.prepare-docs.outcome == 'success' && steps.deployment-docs.outputs.deployment_id != '' }}
         run: >-
           node scripts/release-vercel-deploy.mjs
           --label docs
@@ -549,7 +552,7 @@ jobs:
 
       - name: Deploy web
         id: deploy-web
-        if: ${{ always() && !cancelled() && steps.current-before-deploy.outputs.should_release == 'true' && needs.plan.outputs.web == 'true' && steps.deployment-web.outputs.deployment_id != '' && (needs.plan.outputs.database != 'true' || (steps.migrate.outcome == 'success' && steps.backfill-wiki-path-links.outcome == 'success')) && (needs.plan.outputs.api != 'true' || steps.deploy-kamal.outputs.api_result == 'success') && (needs.plan.outputs.runner != 'true' || steps.deploy-kamal.outputs.runner_result == 'success') }}
+        if: ${{ always() && !cancelled() && steps.current-before-deploy.outputs.should_release == 'true' && needs.plan.outputs.web == 'true' && steps.prepare-web.outcome == 'success' && steps.deployment-web.outputs.deployment_id != '' && (needs.plan.outputs.database != 'true' || (steps.migrate.outcome == 'success' && steps.backfill-wiki-path-links.outcome == 'success')) && (needs.plan.outputs.api != 'true' || steps.deploy-kamal.outputs.api_result == 'success') && (needs.plan.outputs.runner != 'true' || steps.deploy-kamal.outputs.runner_result == 'success') }}
         run: >-
           node scripts/release-vercel-deploy.mjs
           --label web
@@ -613,11 +616,13 @@ jobs:
         if: ${{ always() && steps.deployment-web.outputs.deployment_id != '' }}
         env:
           DEPLOYMENT_ID: ${{ steps.deployment-web.outputs.deployment_id }}
+          PREPARE_OUTCOME: ${{ steps.prepare-web.outcome }}
           DEPLOY_OUTCOME: ${{ steps.deploy-web.outcome }}
           SMOKE_OUTCOME: ${{ steps.smoke-web.outcome }}
           DEPLOYMENT_URL: ${{ steps.deploy-web.outputs.url }}
         run: |
           state=inactive
+          if [[ "$PREPARE_OUTCOME" == "failure" ]]; then state=failure; fi
           if [[ "$DEPLOY_OUTCOME" == "success" ]]; then state=failure; fi
           if [[ "$SMOKE_OUTCOME" == "success" ]]; then state=success; fi
           args=(finalize --surface web --deployment-id "$DEPLOYMENT_ID" --state "$state")
@@ -628,10 +633,12 @@ jobs:
         if: ${{ always() && steps.deployment-marketing.outputs.deployment_id != '' }}
         env:
           DEPLOYMENT_ID: ${{ steps.deployment-marketing.outputs.deployment_id }}
+          PREPARE_OUTCOME: ${{ steps.prepare-marketing.outcome }}
           DEPLOY_OUTCOME: ${{ steps.deploy-marketing.outcome }}
           DEPLOYMENT_URL: ${{ steps.deploy-marketing.outputs.url }}
         run: |
           state=inactive
+          if [[ "$PREPARE_OUTCOME" == "failure" ]]; then state=failure; fi
           if [[ "$DEPLOY_OUTCOME" == "success" ]]; then state=success; fi
           if [[ "$DEPLOY_OUTCOME" == "failure" ]]; then state=failure; fi
           args=(finalize --surface marketing --deployment-id "$DEPLOYMENT_ID" --state "$state")
@@ -642,10 +649,12 @@ jobs:
         if: ${{ always() && steps.deployment-docs.outputs.deployment_id != '' }}
         env:
           DEPLOYMENT_ID: ${{ steps.deployment-docs.outputs.deployment_id }}
+          PREPARE_OUTCOME: ${{ steps.prepare-docs.outcome }}
           DEPLOY_OUTCOME: ${{ steps.deploy-docs.outcome }}
           DEPLOYMENT_URL: ${{ steps.deploy-docs.outputs.url }}
         run: |
           state=inactive
+          if [[ "$PREPARE_OUTCOME" == "failure" ]]; then state=failure; fi
           if [[ "$DEPLOY_OUTCOME" == "success" ]]; then state=success; fi
           if [[ "$DEPLOY_OUTCOME" == "failure" ]]; then state=failure; fi
           args=(finalize --surface docs --deployment-id "$DEPLOYMENT_ID" --state "$state")
