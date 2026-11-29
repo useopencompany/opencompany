@@ -15,13 +15,20 @@ test("disables Vercel Git deployments for every CI-owned project", async () => {
   }
 });
 
-test("verifies the exact main commit before release planning and production", async () => {
+test("plans the release straight from the PR-gated main commit", async () => {
   const workflow = await readFile(workflowUrl, "utf8");
 
-  assertStepOrder(workflow, ["context:", "verify:", "plan:", "release:"]);
-  assert.match(workflow, /uses: \.\/\.github\/workflows\/verify\.yml/u);
-  assert.match(workflow, /head_sha: \$\{\{ github\.sha \}\}/u);
-  assert.match(workflow, /^ {2}plan:\n[\s\S]*?needs: verify/mu);
+  // docs/ci-security.md explains why the PR gate's result covers main's tree.
+  // `seed-caches.yml` owns the rerun on main.
+  assertStepOrder(workflow, ["plan:", "release:"]);
+  assert.doesNotMatch(workflow, /^ {2}(?:verify|context):$/mu);
+  assert.doesNotMatch(workflow, /workflows\/verify\.yml/u);
+  const plan = jobBlock(workflow, "plan");
+  assert.doesNotMatch(plan, /^ {4}needs:/mu);
+  assert.match(
+    plan,
+    /steps:\n {6}- name: Require manual releases to run from main\n {8}if: \$\{\{ github\.event_name == 'workflow_dispatch' && github\.ref != 'refs\/heads\/main' \}\}/u,
+  );
   assert.match(workflow, /^ {2}release:\n[\s\S]*?needs: \[plan, build-images\]/mu);
   assert.doesNotMatch(workflow, /workflow_run:/u);
 });

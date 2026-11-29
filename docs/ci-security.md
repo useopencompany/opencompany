@@ -43,7 +43,8 @@ revisit the policy separately after designing a credential-free, cache-safe publ
 - no secrets, OIDC, deployment permissions, or GitHub write permissions;
 - no production environment or self-hosted runner;
 - `persist-credentials: false` on every checkout;
-- cache restore for PRs, with cache save restricted to trusted `main` release runs;
+- cache restore for PRs, with cache save restricted to the trusted `main` run in
+  `.github/workflows/seed-caches.yml`;
 - third-party actions pinned to full commit SHAs;
 - a full dependency audit with no ignored advisories, in addition to review of dependency changes; and
 - a single required `PR gate` result that fails unless every verification job succeeds.
@@ -59,19 +60,36 @@ credentials in the protected `production` environment and uploads a draft GitHub
 publishes that release only when the operator asks it to.
 
 `.github/workflows/release-production.yml` is a separate trusted path. It only accepts `push` to
-`main` or `workflow_dispatch`, verifies the selected commit before the privileged job, and scopes
-deployment permission and production secrets to the production release job.
+`main` or `workflow_dispatch` and scopes deployment permission and production secrets to the
+production release job. It doesn't rerun verification. `Protect main` has no bypass actors and
+requires `PR gate` to pass on a head that already contains `main`, so the merged tree is the one the
+gate passed, whatever the merge method. Adding a bypass actor or dropping the up-to-date requirement
+means restoring a verify job before `plan`.
+
+Two gaps remain. `PR gate` also runs for pull requests into `feat/**` and attaches to the head SHA,
+so a head that never ran against `main` could carry a passing result from a `feat/**` run. The
+dependency audit also depends on the advisory database, so an advisory published between the gate
+and the merge doesn't block the release.
+
+`.github/workflows/seed-caches.yml` reruns the verifier on each push to `main` only to write the
+caches PR runs restore. Its runs share one concurrency group with `cancel-in-progress`, so a burst
+of merges seeds once from the newest commit. It runs at full scope so commits from cancelled runs
+aren't skipped. The static job seeds the lockfile-keyed dependency cache that the build job
+restores. Both run on Blacksmith, which serves those caches, while the GitHub-hosted policy job
+keeps its own entry. The build job doesn't run there because the gate already built that tree. Its skip
+condition repeats the cache-save check for a `main` push, so a pull-request caller can't drop Build
+from the gate by passing `cache_write`.
 
 ## Review and production policy
 
-The live `main` policy was verified on 2026-09-07 and is split across two active rulesets so review
+The live `main` policy was verified on 2026-11-25 and is split across two active rulesets so review
 speed does not weaken repository integrity:
 
 - `Protect main` blocks branch deletion and force pushes and requires an up-to-date `PR gate`. It
   has no bypass actors.
 - `Require PR review` requires one approving CODEOWNER review, dismisses stale approvals after new
-  commits, and requires review conversations to be resolved. `louismorgner` and `MonsterDeveloper`
-  are its only bypass actors, both in PR-only mode.
+  commits, requires review conversations to be resolved, and allows only squash merges.
+  `louismorgner` and `MonsterDeveloper` are its only bypass actors, both in PR-only mode.
 - The opencompany GitHub App is not a separate bypass actor. Its current user access tokens act as
   the connected GitHub user, so agent work inherits that user's repository access and review bypass.
 
@@ -90,7 +108,7 @@ contribution terms and the explicit decision not to require DCO sign-off.
 
 The production environment has no redundant manual reviewer. It accepts deployments only from
 `main`, and administrators cannot bypass that branch policy. Production remains automatic after a
-permitted merge because the release workflow independently verifies the selected `main` commit
+permitted merge because `Protect main` required a passing, up-to-date `PR gate` for that commit
 before the privileged deployment job receives environment secrets.
 
 ## Repository settings contract
@@ -145,9 +163,9 @@ make an external run work.
 ## Dependency maintenance
 
 Run `bun run dependencies:audit` to audit the entire committed dependency graph, including build and
-release tooling. The Policy job runs the same audit for PRs and production verification, and fails
-for any reported advisory or an unavailable advisory service. Dependency review separately rejects
-new high- and critical-severity vulnerabilities. Neither check replaces the other.
+release tooling. The Policy job runs the same audit for PRs and the `main` cache-seeding run, and
+fails for any reported advisory or an unavailable advisory service. Dependency review separately
+rejects new high- and critical-severity vulnerabilities. Neither check replaces the other.
 
 `scripts/audit-dependencies.mjs` wraps `bun audit` so a transitive advisory with no safe upgrade
 cannot force the whole gate off. Each exception is a single GHSA recorded in that script with the
