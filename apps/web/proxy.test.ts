@@ -1,7 +1,12 @@
 import { NextRequest } from "next/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { localHttpsRedirectUrl } from "@/lib/local-https-redirect";
-import proxy, { isUnauthenticatedPath, isUntrustedAuthPagePost, signInRedirectUrl } from "./proxy";
+import proxy, {
+  hasMissingMultipartBoundary,
+  isUnauthenticatedPath,
+  isUntrustedAuthPagePost,
+  signInRedirectUrl,
+} from "./proxy";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -114,7 +119,32 @@ describe("opencompany public routes", () => {
   });
 });
 
-describe("auth page form posts", () => {
+describe("App Router form posts", () => {
+  it("rejects multipart posts without a boundary before Next.js turns them into a 500", async () => {
+    const response = await proxy(
+      new NextRequest("https://my.opencompany.chat/", {
+        method: "POST",
+        headers: { "content-type": "multipart/form-data" },
+        body: "",
+      }),
+    );
+
+    expect(response.status).toBe(400);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("allows multipart posts with a generated boundary", () => {
+    const formData = new FormData();
+    formData.set("name", "opencompany");
+
+    const request = new NextRequest("https://my.opencompany.chat/", {
+      method: "POST",
+      body: formData,
+    });
+
+    expect(hasMissingMultipartBoundary(request)).toBe(false);
+  });
+
   it("rejects an opaque-origin sign-in action before Next.js turns it into a 500", async () => {
     const formData = new FormData();
     formData.set("$ACTION_ID_test", "");
