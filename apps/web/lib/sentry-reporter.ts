@@ -5,6 +5,22 @@ type SentryEvent = Parameters<NonNullable<Parameters<typeof Sentry.init>[0]["bef
 type SentryBreadcrumb = Parameters<
   NonNullable<Parameters<typeof Sentry.init>[0]["beforeBreadcrumb"]>
 >[0];
+type SentryDataCollection = NonNullable<Parameters<typeof Sentry.init>[0]["dataCollection"]>;
+
+export const sentryDataCollection = {
+  userInfo: false,
+  cookies: false,
+  httpHeaders: {
+    request: { deny: ["forwarded", "-ip", "remote-", "via", "-user"] },
+    response: { deny: ["forwarded", "-ip", "remote-", "via", "-user"] },
+  },
+  httpBodies: [],
+  urlQueryParams: { deny: ["forwarded", "-ip", "remote-", "via", "-user"] },
+  genAI: { inputs: false, outputs: false },
+  databaseQueryData: false,
+  queues: false,
+  graphQL: { document: false, variables: false },
+} satisfies SentryDataCollection;
 
 export function scrubSentryEvent(event: SentryEvent): SentryEvent | null {
   if (hasOnlyInjectedBrowserScriptFrames(event)) return null;
