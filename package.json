@@ -198,7 +198,7 @@
     "@vitejs/plugin-react": "^6.3.0",
     "drizzle-kit": "^0.31.11",
     "jsdom": "^29.1.1",
-    "neonctl": "^3.6.0",
+    "neonctl": "^9.10.0",
     "postcss": "8.5.33",
     "turbo": "^2.11.13",
     "typescript": "^6.0.3",
