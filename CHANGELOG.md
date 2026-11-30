@@ -34,15 +34,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - the mac app downloads updates in the background. click update when one is ready, or install it when you quit. the app needs to be in applications to update itself (#2021) — @louis.
 
 ### Fixed
-<!-- Hold #2118 here until its production runner deployment succeeds. Release Production run 45726749922 failed at Prepare web deployment before the runner deployed. -->
-
-- chat can open and interact with websites again after a server configuration issue prevented its browser from starting (#2118) — @louis.
-
 - the iphone app's keyboard, sidebar search, and composer now stay out of each other's way. opening a chat takes you to its latest messages, and replies keep text and tool activity in order (#1978) — @louis.
 - iphone chats recover more reliably after inactivity or a connection drop. temporary connection problems keep you signed in; expired sessions take you back to sign in (#1978) — @louis.
 - typing, sending, and opening the keyboard in the iphone app keep the composer and conversation in place more reliably (#2038) — @monsterdeveloper.
 - preview chats and tasks from the iphone sidebar without a crash, including conversations you have not opened on that device (#2051) — @monsterdeveloper.
 - signing out of the iphone app now finishes correctly when you return from the browser (#2045) — @monsterdeveloper.
+
+### Security
+<!-- Hold #2125 here until its production web deployment succeeds. Release Production run 46381396600 deployed the runner, but the web release failed before deployment. -->
+
+- invalid form submissions are rejected without a server error (#2125) — @louis.
 
 ## [1.36.0] - 2026-11-17
 
@@ -54,6 +55,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - coding sandboxes now run in europe. the first time you continue a chat from before the move, it gets a fresh sandbox; files left only in the old sandbox do not carry over (#2109) — @monsterdeveloper.
 
 ### Fixed
+- chat can open and interact with websites again after a server configuration issue prevented its browser from starting (#2118) — @louis.
+- scheduled workflows using claude code stop creating tasks that cannot start while the account is disconnected. reconnect claude code in settings to let the next scheduled run proceed (#2120) — @louis.
 - pull request status in the sidebar loads again after a server configuration issue (#2106) — @louis.
 - scheduled workflows with long instructions no longer block other scheduled runs (#2079) — @louis.
 - tasks using chat models continue automatically when they reach a run's step limit with work left to do. if they keep reaching the limit, they ask for attention instead of marking unfinished work complete (#2059) — @louis.
