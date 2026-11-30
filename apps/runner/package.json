@@ -28,7 +28,7 @@
     "@opencompany/wiki": "workspace:*",
     "@vercel/blob": "^2.9.0",
     "ai": "^7.0.177",
-    "dotenv": "^17.4.2",
+    "dotenv": "^18.0.10",
     "drizzle-orm": "^0.45.4",
     "e2b": "^2.64.0",
     "fastify": "^5.12.8",
