@@ -82,7 +82,7 @@
     "@opencompany/db": "workspace:*",
     "@opencompany/wiki": "workspace:*",
     "@workos-inc/node": "^10.13.0",
-    "dotenv": "^17.4.2",
+    "dotenv": "^18.0.10",
     "drizzle-orm": "^0.45.4",
     "eslint-config-next": "16.4.6",
     "next": "16.4.6",
