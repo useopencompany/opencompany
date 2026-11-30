@@ -46,7 +46,7 @@
     "@opencompany/telemetry": "workspace:*",
     "@opencompany/ui": "workspace:*",
     "@opencompany/wiki": "workspace:*",
-    "@sentry/nextjs": "10.78.0",
+    "@sentry/nextjs": "11.19.0",
     "@tanstack/electric-db-collection": "0.6.3",
     "@tanstack/react-db": "0.5.12",
     "@tiptap/core": "3.34.0",
