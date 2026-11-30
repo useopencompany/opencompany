@@ -4,6 +4,7 @@ import {
   installSentryExceptionReporter,
   scrubSentryBreadcrumb,
   scrubSentryEvent,
+  sentryDataCollection,
 } from "@/lib/sentry-reporter";
 
 const dsn = process.env.NEXT_PUBLIC_BETTER_STACK_ERRORS_DSN?.trim();
@@ -13,7 +14,7 @@ if (isObservabilityEnabled() && dsn) {
     dsn,
     environment: process.env.NEXT_PUBLIC_OBSERVABILITY_ENV ?? "development",
     release: process.env.NEXT_PUBLIC_OBSERVABILITY_RELEASE,
-    sendDefaultPii: false,
+    dataCollection: sentryDataCollection,
     tracesSampleRate: 0,
     beforeSend: scrubSentryEvent,
     beforeBreadcrumb: scrubSentryBreadcrumb,
