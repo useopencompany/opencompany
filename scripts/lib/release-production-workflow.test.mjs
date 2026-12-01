@@ -108,7 +108,25 @@ test("isolates Vercel preparation failures from independent backend releases", a
       finalization,
       /if \[\[ "\$PREPARE_OUTCOME" == "failure" \]\]; then state=failure; fi/u,
     );
+    assert.match(
+      finalization,
+      /if \[\[ "\$DEPLOY_OUTCOME" == "failure" \]\]; then state=failure; fi/u,
+    );
   }
+
+  const webFinalization = stepBlock(workflow, "Finalize web deployment");
+  assert.doesNotMatch(
+    webFinalization,
+    /if \[\[ "\$DEPLOY_OUTCOME" == "success" \]\]; then state=failure; fi/u,
+  );
+  assert.match(
+    webFinalization,
+    /if \[\[ "\$SMOKE_OUTCOME" == "success" \]\]; then state=success; fi/u,
+  );
+  assert.match(
+    webFinalization,
+    /if \[\[ "\$SMOKE_OUTCOME" == "failure" \]\]; then state=failure; fi/u,
+  );
 
   const migrations = stepBlock(workflow, "Run production migrations");
   assert.match(

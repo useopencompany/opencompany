@@ -586,7 +586,8 @@ jobs:
         run: |
           state=inactive
           if [[ "$PREPARE_OUTCOME" == "failure" ]]; then state=failure; fi
-          if [[ "$DEPLOY_OUTCOME" == "success" ]]; then state=failure; fi
+          if [[ "$DEPLOY_OUTCOME" == "failure" ]]; then state=failure; fi
+          if [[ "$SMOKE_OUTCOME" == "failure" ]]; then state=failure; fi
           if [[ "$SMOKE_OUTCOME" == "success" ]]; then state=success; fi
           args=(finalize --surface web --deployment-id "$DEPLOYMENT_ID" --state "$state")
           if [[ -n "$DEPLOYMENT_URL" ]]; then args+=(--environment-url "$DEPLOYMENT_URL"); fi
