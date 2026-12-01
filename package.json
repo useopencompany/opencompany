@@ -78,7 +78,7 @@
     "bench": "bun --env-file=.env.local packages/agent/evals/index.ts"
   },
   "dependencies": {
-    "@neondatabase/serverless": "^1.2.1",
+    "@neondatabase/serverless": "^1.2.2",
     "@opencompany/db": "workspace:*",
     "@opencompany/wiki": "workspace:*",
     "@workos-inc/node": "^10.13.0",
@@ -192,7 +192,7 @@
     "enableVideo": false
   },
   "devDependencies": {
-    "@biomejs/biome": "2.5.12",
+    "@biomejs/biome": "2.6.9",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.13",
@@ -200,7 +200,7 @@
     "drizzle-kit": "^0.31.11",
     "jsdom": "^29.1.1",
     "neonctl": "^9.10.0",
-    "postcss": "8.5.33",
+    "postcss": "8.5.34",
     "turbo": "^2.11.13",
     "typescript": "^6.0.3",
     "vitest": "^4.1.12"
