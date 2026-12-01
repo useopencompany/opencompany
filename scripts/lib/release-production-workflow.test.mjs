@@ -123,6 +123,10 @@ test("isolates Vercel preparation failures from independent backend releases", a
     webFinalization,
     /if \[\[ "\$SMOKE_OUTCOME" == "success" \]\]; then state=success; fi/u,
   );
+  assert.match(
+    webFinalization,
+    /if \[\[ "\$SMOKE_OUTCOME" == "failure" \]\]; then state=failure; fi/u,
+  );
 
   const migrations = stepBlock(workflow, "Run production migrations");
   assert.match(
