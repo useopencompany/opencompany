@@ -46,7 +46,6 @@ import { getWikiAccessForUser } from "@opencompany/db/wiki";
 import { PostgresWikiCommandRepository } from "@opencompany/db/wiki-command-repository";
 import { createLogger, flushObservability } from "@opencompany/observability";
 import { installBunExceptionReporter } from "@opencompany/observability/sentry-bun";
-import { registerNodeObservability, shutdownNodeObservability } from "@opencompany/telemetry/node";
 import { WorkOS } from "@workos-inc/node";
 import { createApiApp } from "./app";
 import { createAttachmentUploadService } from "./attachments";
@@ -107,7 +106,6 @@ import { createXAccountIngress } from "./x-account-ingress";
 
 const logger = createLogger({ service: "opencompany-api", runtime: "server" });
 installBunExceptionReporter({ serviceName: "opencompany-api" });
-registerNodeObservability({ serviceName: "opencompany-api" });
 const shutdownController = new AbortController();
 
 const database = createPooledDb(resolveApiDatabaseUrl(), { max: resolvePoolMax() });
@@ -477,7 +475,7 @@ async function close(signal: string) {
   await presentation?.close();
   await database.close();
   logger.info("API server stopped", { event: "opencompany.api_stopped", signal });
-  await Promise.all([flushObservability(), shutdownNodeObservability()]);
+  await flushObservability();
 }
 
 function handleSignal(signal: "SIGINT" | "SIGTERM") {

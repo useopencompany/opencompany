@@ -1,6 +1,6 @@
 "$schema" = "https://conductor.build/schemas/settings.repo.schema.json"
 
 [scripts]
-setup = "node scripts/cleanup-local-electric.mjs && bun install && bun run mcp:configure"
+setup = "node scripts/cleanup-local-electric.mjs && bun install"
 run = "OPENCOMPANY_NGROK_DISABLED=1 bun run dev"
 run_mode = "nonconcurrent"

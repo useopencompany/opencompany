@@ -34,8 +34,9 @@ const protectedCompatibilityTokens = [
   // goat_github_pull_request_events, goat_fathom_* and goat_google_drive_* identifiers that left
   // with the legacy Brain and its ingestion spine (drizzle/0304_retire_legacy_brain.sql).
   ["physical and stored quoted goat_* identifiers", /["'`]goat_[a-z0-9_]*["'`]/gu, 870],
-  // Includes the composer's remembered reasoning-effort and per-engine model storage keys.
-  ["quoted sandbox runtime roots", /["'`]opencompany-goat[a-z0-9_./${}:*-]*["'`]/gu, 28],
+  // Includes the composer's remembered reasoning-effort and per-engine model storage keys. 26 = 28
+  // minus the OTLP exporter's service-name default and its Next.js registration call.
+  ["quoted sandbox runtime roots", /["'`]opencompany-goat[a-z0-9_./${}:*-]*["'`]/gu, 26],
   // 4 = the retained source-provider check constraint plus its three stored-value call sites; the
   // rest were Brain capture and import paths.
   ["chat source-provider values", /["']goat-chat["']/gu, 4],
@@ -266,6 +267,12 @@ const retiredEnvKeys = new Set([
   "RENDER_API_KEY",
   "RENDER_DEPLOY_TIMEOUT_MS",
   "RENDER_DEPLOY_POLL_MS",
+  // The internal OTLP trace and metric exporter and the local agent MCP config generator.
+  "OPENCOMPANY_OBSERVABILITY_ENABLED",
+  "OPENCOMPANY_OTEL_EXPORTER_OTLP_ENDPOINT",
+  "OPENCOMPANY_OTEL_EXPORTER_OTLP_HEADERS",
+  "SIGNOZ_MCP_REGION",
+  "SIGNOZ_MCP_URL",
 ]);
 const expectedEnvKeys = [
   ...new Set([

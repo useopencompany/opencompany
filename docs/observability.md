@@ -1,7 +1,9 @@
 # Observability
 
 Web, API, and runner use `@opencompany/observability` for structured logs and handled-error
-capture. Canonical product spans and metrics use `@opencompany/telemetry`.
+capture. Canonical product spans and metrics use `@opencompany/telemetry`, which records through the
+OpenTelemetry API only. No runtime registers an OpenTelemetry exporter, so those spans and metrics stay
+in-process until a backend is wired in.
 
 Current service names are:
 
@@ -37,14 +39,11 @@ Web error events retain the route, method, release, digest, stack, safe tags,
 and explicit internal user ID. Before export they remove request headers, cookies, bodies, query
 strings, anonymous user details, and console breadcrumbs so authentication material does not enter
 the error tracker.
-SigNoz export requires `OPENCOMPANY_OBSERVABILITY_ENABLED` plus an OTLP endpoint and any required headers.
-The production web release verifies those credentials with an empty OTLP trace batch after preparing
-the build and before deployment. An expired or unsynced ingestion key blocks the web release without
-exporting user data, while the prepared build remains available for release safety checks.
+
 Latitude full-content LLM tracing requires `LATITUDE_API_KEY` and `LATITUDE_PROJECT_SLUG` and can be
 disabled with `LATITUDE_TELEMETRY_DISABLED`.
 
-Treat SigNoz, Latitude, Braintrust, and platform-log access as production-data access. LLM traces may
+Treat Latitude, Braintrust, and platform-log access as production-data access. LLM traces may
 contain prompts, output, tool arguments, or provider payloads even when ordinary structured logs do
 not.
 
@@ -95,6 +94,5 @@ page must render the not-found boundary without the production cron bearer and m
 error. With the bearer it fails the React Server Component render; the document request can still be
 HTTP 200 after streaming begins, so the Better Stack event is the authoritative result.
 
-Configure the SigNoz MCP connection with [Agent MCP](./agent-mcp.md). Dashboard IDs and observed
-tenant state belong in the monitoring system itself rather than this repository because they change
-independently of code.
+Dashboard IDs and observed tenant state belong in the monitoring system itself rather than this
+repository because they change independently of code.

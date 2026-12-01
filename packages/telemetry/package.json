@@ -8,14 +8,6 @@
       "types": "./src/index.ts",
       "default": "./src/index.ts"
     },
-    "./node": {
-      "types": "./src/node.ts",
-      "default": "./src/node.ts"
-    },
-    "./next": {
-      "types": "./src/next.ts",
-      "default": "./src/next.ts"
-    },
     "./latitude": {
       "types": "./src/latitude.ts",
       "default": "./src/latitude.ts"
@@ -29,17 +21,12 @@
     "@latitude-data/telemetry": "^4.3.0",
     "@opencompany/observability": "workspace:*",
     "@opentelemetry/api": "^1.9.0",
-    "@opentelemetry/exporter-metrics-otlp-http": "^0.222.0",
-    "@opentelemetry/exporter-trace-otlp-http": "^0.222.0",
     "@opentelemetry/resources": "^2.2.0",
-    "@opentelemetry/sdk-metrics": "^2.2.0",
-    "@opentelemetry/sdk-node": "^0.222.0",
-    "@opentelemetry/sdk-trace-base": "^2.2.0",
     "@opentelemetry/sdk-trace-node": "^2.2.0",
-    "@opentelemetry/semantic-conventions": "^1.45.0",
-    "@vercel/otel": "^2.3.0"
+    "@opentelemetry/semantic-conventions": "^1.45.0"
   },
   "devDependencies": {
+    "@opentelemetry/sdk-trace-base": "^2.2.0",
     "@types/node": "^25.9.1",
     "typescript": "^6.0.3",
     "vitest": "^4.1.12"

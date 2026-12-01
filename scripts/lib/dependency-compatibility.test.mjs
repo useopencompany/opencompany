@@ -59,9 +59,9 @@ test("Vite's resolved bundler satisfies its declared version range", () => {
 
 test("the telemetry SDK's core dependency is not downgraded by security overrides", () => {
   const sdkRequire = createRequire(
-    telemetryRequire.resolve("@opentelemetry/sdk-node/package.json"),
+    telemetryRequire.resolve("@opentelemetry/sdk-trace-node/package.json"),
   );
-  const sdk = telemetryRequire("@opentelemetry/sdk-node/package.json");
+  const sdk = telemetryRequire("@opentelemetry/sdk-trace-node/package.json");
   const core = sdkRequire("@opentelemetry/core/package.json");
 
   assert.ok(satisfies(core.version, sdk.dependencies["@opentelemetry/core"]));

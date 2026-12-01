@@ -18,7 +18,6 @@ vi.mock("@opencompany/observability", () => ({
     error: mocks.loggerError,
   }),
 }));
-vi.mock("@opencompany/telemetry/next", () => ({ registerNextObservability: vi.fn() }));
 vi.mock("@sentry/nextjs", () => ({
   captureRequestError: mocks.captureRequestError,
   flush: mocks.flush,

@@ -3,7 +3,6 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 const workflowUrl = new URL("../../.github/workflows/release-production.yml", import.meta.url);
-const vercelPrepareUrl = new URL("../release-vercel-prepare.mjs", import.meta.url);
 const vercelConfigUrls = ["web", "marketing", "docs"].map(
   (surface) => new URL(`../../apps/${surface}/vercel.json`, import.meta.url),
 );
@@ -145,17 +144,6 @@ test("isolates Vercel preparation failures from independent backend releases", a
 
   const kamal = stepBlock(workflow, "Deploy and smoke Kamal services");
   assert.doesNotMatch(kamal, /steps\.prepare-(?:web|marketing|docs)/u);
-});
-
-test("preserves a successful web build before probing telemetry credentials", async () => {
-  const script = await readFile(vercelPrepareUrl, "utf8");
-
-  assertTextOrder(script, [
-    '["build", "--prod"',
-    "savePreparedVercelDirectory(destination)",
-    'writeOutput("prepared_dir", destination)',
-    "await verifyOtlpTraceExporter(webOtlpConfig)",
-  ]);
 });
 
 test("serializes only the production mutation stage", async () => {
@@ -344,15 +332,6 @@ function assertStepOrder(workflow, markers) {
     const needle = marker.endsWith(":") ? `  ${marker}` : `- name: ${marker}`;
     const index = workflow.indexOf(needle);
     assert.ok(index > previousIndex, `${marker} must follow the preceding workflow marker`);
-    previousIndex = index;
-  }
-}
-
-function assertTextOrder(text, markers) {
-  let previousIndex = -1;
-  for (const marker of markers) {
-    const index = text.indexOf(marker);
-    assert.ok(index > previousIndex, `${marker} must follow the preceding marker`);
     previousIndex = index;
   }
 }

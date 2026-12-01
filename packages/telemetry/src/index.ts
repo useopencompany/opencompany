@@ -7,10 +7,6 @@ import {
   trace,
 } from "@opentelemetry/api";
 
-export const OBSERVABILITY_SERVICE_NAME = "opencompany-goat";
-export const OTEL_METRIC_EXPORT_INTERVAL_MS = 60_000;
-export const OTEL_TRACE_SAMPLE_RATE = 1;
-
 export const SPANS = {
   apiRequest: "goat.api.request",
   signupCompleted: "goat.signup.completed",
@@ -186,10 +182,6 @@ const LOW_CARDINAL_METRIC_ATTRIBUTE_KEYS = new Set([
   "goat.token_direction",
   "goat.signup_source",
 ]);
-
-export function isObservabilityEnabled(env: EnvLike = readEnv()) {
-  return enabledFromEnv(env.OPENCOMPANY_OBSERVABILITY_ENABLED);
-}
 
 export function hashUserId(userWorkosId: string | null | undefined) {
   const value = userWorkosId?.trim();
@@ -367,7 +359,6 @@ export function categorizeFailure(error: unknown): FailureCategory {
 }
 
 export function startSpan(name: string, attributes?: TelemetryAttributes): SpanHandle {
-  if (!isObservabilityEnabled()) return noopSpanHandle;
   const span = tracer.startSpan(
     name,
     { attributes: sanitizeAttributes(attributes) },
@@ -381,7 +372,6 @@ export async function withSpan<T>(
   attributes: TelemetryAttributes | undefined,
   run: (span: SpanHandle) => Promise<T>,
 ): Promise<T> {
-  if (!isObservabilityEnabled()) return run(noopSpanHandle);
   return tracer.startActiveSpan(
     name,
     { attributes: sanitizeAttributes(attributes) },
@@ -419,7 +409,6 @@ export async function timeSpan<T>(
 }
 
 export function recordCounter(name: string, value = 1, attributes?: TelemetryAttributes) {
-  if (!isObservabilityEnabled()) return;
   const counter = counters.get(name) ?? meter.createCounter(name);
   counters.set(name, counter);
   counter.add(value, sanitizeMetricAttributes(attributes));
@@ -431,14 +420,12 @@ export function recordGauge(
   attributes?: TelemetryAttributes,
   unit = "1",
 ) {
-  if (!isObservabilityEnabled()) return;
   const gauge = gauges.get(name) ?? meter.createGauge(name, { unit });
   gauges.set(name, gauge);
   gauge.record(value, sanitizeMetricAttributes(attributes));
 }
 
 export function recordHistogram(name: string, value: number, attributes?: TelemetryAttributes) {
-  if (!isObservabilityEnabled()) return;
   const histogram = histograms.get(name) ?? meter.createHistogram(name, { unit: "ms" });
   histograms.set(name, histogram);
   histogram.record(value, sanitizeMetricAttributes(attributes));
@@ -568,17 +555,6 @@ function createSpanHandle(span: Span, onFail?: () => void): SpanHandle {
   };
 }
 
-const noopSpanHandle: SpanHandle = {
-  setAttributes() {},
-  runInContext(run) {
-    return run();
-  },
-  fail(error) {
-    return categorizeFailure(error);
-  },
-  end() {},
-};
-
 function isSafeAttributeKey(key: string) {
   if (!key.startsWith("goat.") && !key.startsWith("service.")) return false;
   if (SAFE_ATTRIBUTE_KEYS.has(key)) return true;
@@ -696,9 +672,4 @@ type EnvLike = Record<string, string | undefined>;
 function readEnv(): EnvLike {
   if (typeof process === "undefined") return {};
   return process.env;
-}
-
-function enabledFromEnv(value: string | undefined) {
-  const normalized = value?.trim().toLowerCase();
-  return normalized === "1" || normalized === "true" || normalized === "on" || normalized === "yes";
 }

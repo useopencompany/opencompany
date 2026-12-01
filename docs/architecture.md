@@ -38,7 +38,7 @@ The detailed product flow is maintained in
 | Sandboxes | E2B, Vercel Sandbox | cloud coding and browser-capable workspaces |
 | Hosting | Vercel, Hetzner (Kamal) | web, docs, and marketing on Vercel; API, runner and Electric on Hetzner |
 | Secrets | Infisical | development and production environment authority |
-| Observability | Better Stack, Sentry, SigNoz, Latitude | errors, logs, traces, and LLM telemetry |
+| Observability | Better Stack, Sentry, Latitude | errors, logs, and LLM traces |
 
 ## Data and client boundary
 

@@ -1,11 +1,10 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   categorizeFailure,
   createGatewayAttribution,
   gatewayProviderOptions,
   gatewayReportingHeaders,
   hashUserId,
-  isObservabilityEnabled,
   recordCounter,
   recordGauge,
   recordModelCost,
@@ -17,10 +16,6 @@ import {
 } from ".";
 
 describe("@opencompany/telemetry", () => {
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
   it("sanitizes attributes and drops text-like fields", () => {
     expect(
       sanitizeAttributes({
@@ -165,9 +160,7 @@ describe("@opencompany/telemetry", () => {
     ).toBe("integration");
   });
 
-  it("no-ops safely when disabled", () => {
-    vi.stubEnv("OPENCOMPANY_OBSERVABILITY_ENABLED", "false");
-    expect(isObservabilityEnabled()).toBe(false);
+  it("no-ops safely without a registered OpenTelemetry SDK", () => {
     expect(() => recordCounter("goat.test", 1, { "goat.task_id": "task" })).not.toThrow();
     expect(() => recordGauge("goat.test.gauge", 0.5, { "goat.table": "test" })).not.toThrow();
     expect(() =>
