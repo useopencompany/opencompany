@@ -11,7 +11,6 @@ import {
   savePreparedVercelDirectory,
   surfaceConfig,
   validateProject,
-  verifyOtlpTraceExporter,
 } from "./lib/release-vercel.mjs";
 
 await main().catch((error) => {
@@ -42,8 +41,9 @@ async function main() {
   if (missing.length > 0) {
     throw new Error(`Missing ${surface} Vercel production env keys: ${missing.join(", ")}`);
   }
-  const webOtlpConfig =
-    surface === "web" ? await validateWebEnvironment(projectId, envs, teamId, token) : null;
+  if (surface === "web") {
+    await validateWebEnvironment(projectId, envs, teamId, token);
+  }
 
   cleanVercelWorkDirectory();
   writeFileSync(
@@ -84,9 +84,6 @@ async function main() {
   cleanVercelWorkDirectory();
   writeOutput("prepared_dir", destination);
   console.log(`Prepared ${surface} Vercel output at a runner-local path.`);
-  if (webOtlpConfig) {
-    await verifyOtlpTraceExporter(webOtlpConfig);
-  }
 }
 
 async function validateWebEnvironment(projectId, envs, teamId, token) {
@@ -98,7 +95,6 @@ async function validateWebEnvironment(projectId, envs, teamId, token) {
     ["OPENCOMPANY_API_ORIGIN", expectedApiOrigin],
     ["NEXT_PUBLIC_OPENCOMPANY_API_ORIGIN", expectedApiOrigin],
     ["WORKOS_COOKIE_DOMAIN", "opencompany.chat"],
-    ["OPENCOMPANY_OBSERVABILITY_ENABLED", "true"],
   ]);
   const entries = productionEnvironmentEntries(envs);
   for (const [key, expected] of expectedValues) {
@@ -107,22 +103,6 @@ async function validateWebEnvironment(projectId, envs, teamId, token) {
       throw new Error(`Web Vercel production ${key} does not match the release contract.`);
     }
   }
-
-  const endpoint = await readProductionEnvironmentValue({
-    projectId,
-    entries,
-    teamId,
-    token,
-    key: "OPENCOMPANY_OTEL_EXPORTER_OTLP_ENDPOINT",
-  });
-  const serializedHeaders = await readProductionEnvironmentValue({
-    projectId,
-    entries,
-    teamId,
-    token,
-    key: "OPENCOMPANY_OTEL_EXPORTER_OTLP_HEADERS",
-  });
-  return { endpoint, serializedHeaders };
 }
 
 async function readProductionEnvironmentValue({ projectId, entries, teamId, token, key }) {

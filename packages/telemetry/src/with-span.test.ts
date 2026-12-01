@@ -4,7 +4,7 @@ import {
   InMemorySpanExporter,
   SimpleSpanProcessor,
 } from "@opentelemetry/sdk-trace-base";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 const exporter = new InMemorySpanExporter();
 const provider = new BasicTracerProvider({
@@ -19,7 +19,6 @@ beforeAll(async () => {
 
 afterEach(() => {
   exporter.reset();
-  vi.unstubAllEnvs();
 });
 
 afterAll(async () => {
@@ -29,8 +28,6 @@ afterAll(async () => {
 
 describe("withSpan", () => {
   it("preserves an explicit failure when the callback returns a fallback value", async () => {
-    vi.stubEnv("OPENCOMPANY_OBSERVABILITY_ENABLED", "true");
-
     const value = await withSpan("goat.test", undefined, async (span) => {
       span.fail(new TypeError("database unavailable"));
       return "fallback";
@@ -43,7 +40,6 @@ describe("withSpan", () => {
   });
 
   it("adds sanitized upstream diagnostics from an error cause", async () => {
-    vi.stubEnv("OPENCOMPANY_OBSERVABILITY_ENABLED", "true");
     const upstreamError = Object.assign(new Error("GitHub artifact request was rate limited."), {
       upstreamService: "github",
       upstreamOperation: "resolve_commit",

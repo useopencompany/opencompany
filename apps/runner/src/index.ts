@@ -7,7 +7,6 @@ import { flushBraintrust } from "@opencompany/observability/braintrust";
 import { installBunExceptionReporter } from "@opencompany/observability/sentry-bun";
 import { METRICS, recordCounter } from "@opencompany/telemetry";
 import { flushLatitude } from "@opencompany/telemetry/latitude";
-import { registerNodeObservability, shutdownNodeObservability } from "@opencompany/telemetry/node";
 import { startBrowserProfileReconciler } from "./browser-profile-reconciler";
 import {
   requireChatAttachmentCleanupToken,
@@ -52,7 +51,6 @@ installBunExceptionReporter({
   serviceName: "opencompany-runner-goat",
   applicationOwnsProcessErrors: true,
 });
-registerNodeObservability({ serviceName: "opencompany-runner-goat" });
 installProcessErrorBackstop();
 
 const env = loadEnv();
@@ -235,12 +233,7 @@ async function shutdownRunner(signal: "SIGINT" | "SIGTERM") {
       drain_deadline_exceeded: drain.deadlineExceeded,
     });
     await settlesWithin(
-      Promise.allSettled([
-        flushObservability(),
-        flushBraintrust(),
-        flushLatitude(),
-        shutdownNodeObservability(),
-      ]),
+      Promise.allSettled([flushObservability(), flushBraintrust(), flushLatitude()]),
       SHUTDOWN_TELEMETRY_FLUSH_MS,
     );
   } catch (error) {

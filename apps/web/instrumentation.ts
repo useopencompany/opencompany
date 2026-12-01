@@ -1,5 +1,4 @@
 import { createLogger } from "@opencompany/observability";
-import { registerNextObservability } from "@opencompany/telemetry/next";
 import * as Sentry from "@sentry/nextjs";
 import type { Instrumentation } from "next";
 
@@ -7,8 +6,6 @@ const logger = createLogger({ service: "opencompany-web", runtime: "nextjs" });
 const PROBE_ID_PATTERN = /^[a-zA-Z0-9_-]{1,64}$/u;
 
 export async function register() {
-  registerNextObservability({ serviceName: "opencompany-goat" });
-
   if (process.env.NEXT_RUNTIME === "nodejs") {
     await import("./sentry.server.config");
   }

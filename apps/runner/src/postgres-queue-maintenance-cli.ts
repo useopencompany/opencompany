@@ -1,5 +1,4 @@
 import "./load-env";
-import { registerNodeObservability, shutdownNodeObservability } from "@opencompany/telemetry/node";
 import { assertRunnerDbConfig, closeDb, getDbPool } from "./db";
 import {
   EXECUTION_EVENT_RETENTION_DAYS,
@@ -20,7 +19,6 @@ if (!process.argv.includes(EXECUTE_FLAG)) {
   );
   process.exitCode = 2;
 } else {
-  registerNodeObservability({ serviceName: "opencompany-postgres-queue-maintenance" });
   try {
     assertRunnerDbConfig();
     const result = await runPostgresQueueMaintenance({ pool: getDbPool() });
@@ -32,6 +30,5 @@ if (!process.argv.includes(EXECUTE_FLAG)) {
     }
   } finally {
     await closeDb();
-    await shutdownNodeObservability();
   }
 }
