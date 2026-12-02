@@ -252,7 +252,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@neondatabase/serverless": "^1.2.1",
+    "@neondatabase/serverless": "^1.2.2",
     "@opencompany/agent-runtime": "workspace:*",
     "@opencompany/core": "workspace:*",
     "@opencompany/crypto": "workspace:*",
@@ -263,7 +263,7 @@
     "pg": "^8.23.1"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.5.17",
+    "@electric-sql/pglite": "^0.6.1",
     "@types/node": "^25.9.1",
     "@types/pg": "^8.23.1",
     "drizzle-kit": "^0.31.11",

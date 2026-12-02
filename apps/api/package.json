@@ -11,7 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@hono/node-server": "^2.1.9",
+    "@hono/node-server": "^2.1.11",
     "@opencompany/agent-runtime": "workspace:*",
     "@opencompany/analytics": "workspace:*",
     "@opencompany/billing": "workspace:*",
@@ -27,16 +27,16 @@
     "@vercel/blob": "^2.9.0",
     "@workos-inc/node": "^10.13.0",
     "drizzle-orm": "^0.45.4",
-    "hono": "4.13.19",
+    "hono": "4.13.23",
     "jose": "^6.2.18",
     "pg": "^8.23.1",
     "stripe": "22.1.1",
-    "sharp": "0.35.5",
+    "sharp": "0.35.6",
     "@opencompany/crypto": "workspace:*",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.5.17",
+    "@electric-sql/pglite": "^0.6.1",
     "@types/node": "^25.9.1",
     "@types/pg": "^8.23.1",
     "typescript": "^6.0.3",
