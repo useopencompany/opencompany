@@ -617,6 +617,9 @@
     "electron",
     "react-native-enriched-markdown",
   ],
+  "patchedDependencies": {
+    "mcp-handler@1.1.0": "patches/mcp-handler@1.1.0.patch",
+  },
   "overrides": {
     "@ai-sdk/mcp": "2.0.44",
     "@arizeai/openinference-instrumentation-langchain": "4.0.23",
