@@ -1,0 +1,180 @@
+diff --git a/dist/index.js b/dist/index.js
+index 11072f724e74ff9e0b4c3bfec04a6fafa1b0a7bd..2760a28a0571dcacd8d106085d29d2853f8cba52 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -727,6 +727,7 @@ function createServerResponseAdapter(signal, fn) {
+   });
+   return new Promise((resolve) => {
+     let controller;
++    let responseClosed = false;
+     let shouldClose = false;
+     let wroteHead = false;
+     let statusCode = 200;
+@@ -746,6 +747,9 @@ function createServerResponseAdapter(signal, fn) {
+     };
+     const bufferedData = [];
+     const write = (chunk, encoding) => {
++      if (responseClosed) {
++        return false;
++      }
+       if (encoding) {
+         throw new Error("Encoding not supported");
+       }
+@@ -767,7 +771,15 @@ function createServerResponseAdapter(signal, fn) {
+         bufferedData.push(data);
+         return true;
+       }
+-      controller.enqueue(data);
++      try {
++        controller.enqueue(data);
++      } catch (error) {
++        if (error instanceof TypeError && error.code === "ERR_INVALID_STATE") {
++          responseClosed = true;
++          return false;
++        }
++        throw error;
++      }
+       return true;
+     };
+     const eventEmitter = new events.EventEmitter();
+@@ -775,6 +787,9 @@ function createServerResponseAdapter(signal, fn) {
+       writeHead,
+       write,
+       end: (data) => {
++        if (responseClosed) {
++          return fakeServerResponse;
++        }
+         if (data) {
+           write(data);
+         }
+@@ -784,7 +799,9 @@ function createServerResponseAdapter(signal, fn) {
+         }
+         try {
+           controller.close();
++          responseClosed = true;
+         } catch (e) {
++          responseClosed = true;
+         }
+         return fakeServerResponse;
+       },
+@@ -806,6 +823,8 @@ function createServerResponseAdapter(signal, fn) {
+       }
+     };
+     signal.addEventListener("abort", () => {
++      responseClosed = true;
++      bufferedData.length = 0;
+       eventEmitter.emit("close");
+     });
+     void fn(fakeServerResponse);
+@@ -815,12 +834,21 @@ function createServerResponseAdapter(signal, fn) {
+         new ReadableStream({
+           start(c) {
+             controller = c;
++            if (responseClosed) {
++              controller.close();
++              return;
++            }
+             for (const chunk of bufferedData) {
+               controller.enqueue(chunk);
+             }
+             if (shouldClose) {
+               controller.close();
++              responseClosed = true;
+             }
++          },
++          cancel() {
++            responseClosed = true;
++            bufferedData.length = 0;
+           }
+         }),
+         {
+diff --git a/dist/index.mjs b/dist/index.mjs
+index c1110409315d81bd1d440dc5910ba720c17f3722..35b52be81da296021e9e71006afb4e89b562f910 100644
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -721,6 +721,7 @@ function createServerResponseAdapter(signal, fn) {
+   });
+   return new Promise((resolve) => {
+     let controller;
++    let responseClosed = false;
+     let shouldClose = false;
+     let wroteHead = false;
+     let statusCode = 200;
+@@ -740,6 +741,9 @@ function createServerResponseAdapter(signal, fn) {
+     };
+     const bufferedData = [];
+     const write = (chunk, encoding) => {
++      if (responseClosed) {
++        return false;
++      }
+       if (encoding) {
+         throw new Error("Encoding not supported");
+       }
+@@ -761,7 +765,15 @@ function createServerResponseAdapter(signal, fn) {
+         bufferedData.push(data);
+         return true;
+       }
+-      controller.enqueue(data);
++      try {
++        controller.enqueue(data);
++      } catch (error) {
++        if (error instanceof TypeError && error.code === "ERR_INVALID_STATE") {
++          responseClosed = true;
++          return false;
++        }
++        throw error;
++      }
+       return true;
+     };
+     const eventEmitter = new EventEmitter();
+@@ -769,6 +781,9 @@ function createServerResponseAdapter(signal, fn) {
+       writeHead,
+       write,
+       end: (data) => {
++        if (responseClosed) {
++          return fakeServerResponse;
++        }
+         if (data) {
+           write(data);
+         }
+@@ -778,7 +793,9 @@ function createServerResponseAdapter(signal, fn) {
+         }
+         try {
+           controller.close();
++          responseClosed = true;
+         } catch (e) {
++          responseClosed = true;
+         }
+         return fakeServerResponse;
+       },
+@@ -800,6 +817,8 @@ function createServerResponseAdapter(signal, fn) {
+       }
+     };
+     signal.addEventListener("abort", () => {
++      responseClosed = true;
++      bufferedData.length = 0;
+       eventEmitter.emit("close");
+     });
+     void fn(fakeServerResponse);
+@@ -809,12 +828,21 @@ function createServerResponseAdapter(signal, fn) {
+         new ReadableStream({
+           start(c) {
+             controller = c;
++            if (responseClosed) {
++              controller.close();
++              return;
++            }
+             for (const chunk of bufferedData) {
+               controller.enqueue(chunk);
+             }
+             if (shouldClose) {
+               controller.close();
++              responseClosed = true;
+             }
++          },
++          cancel() {
++            responseClosed = true;
++            bufferedData.length = 0;
+           }
+         }),
+         {

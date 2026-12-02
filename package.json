@@ -208,6 +208,7 @@
   },
   "patchedDependencies": {
     "metro@0.84.4": "patches/metro@0.84.4.patch",
-    "metro-runtime@0.84.4": "patches/metro-runtime@0.84.4.patch"
+    "metro-runtime@0.84.4": "patches/metro-runtime@0.84.4.patch",
+    "mcp-handler@1.1.0": "patches/mcp-handler@1.1.0.patch"
   }
 }
