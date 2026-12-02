@@ -155,7 +155,7 @@ describe("OnboardingWizard", () => {
     await user.click(await screen.findByRole("button", { name: "Skip for now" }));
 
     expect(await screen.findByRole("heading", { name: "You're all set" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Finish onboarding" }));
+    await user.click(await screen.findByRole("button", { name: "Finish onboarding" }));
 
     await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/"));
     expect(mocks.finishOnboardingAction).toHaveBeenCalledWith({ referralSource: null });
@@ -337,7 +337,7 @@ describe("OnboardingWizard", () => {
     expect(screen.getByText("#build")).toBeInTheDocument();
     expect(screen.getByText("#review-pr")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Finish onboarding" }));
+    await user.click(await screen.findByRole("button", { name: "Finish onboarding" }));
     await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/"));
     expect(mocks.createStarterWorkflows).toHaveBeenCalledWith("acme/app");
   });
