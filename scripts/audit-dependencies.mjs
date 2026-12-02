@@ -14,6 +14,7 @@ import { spawnSync } from "node:child_process";
 // Lifts when tar 7 receives a backport, or when the repository moves to Node >=22 and all consumers
 // are verified against tar 8. Re-review by the expiry date because these include high-severity path
 // traversal and resource-exhaustion flaws.
+// GitHub published this coordinated node-tar advisory set on 2026-12-02.
 const acceptedTar7Advisories = [
   "GHSA-wpwg-r92p-fjjh",
   "GHSA-rgjp-p5j7-w36x",
