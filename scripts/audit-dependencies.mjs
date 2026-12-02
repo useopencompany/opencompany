@@ -2,6 +2,39 @@
 
 import { spawnSync } from "node:child_process";
 
+// tar 8.0.2 is the first release that clears this group, but it requires Node >=22 while this
+// repository supports Node >=20.20. The compatible 7.x line has no safe backport: 7.5.24 fixes the
+// non-finite PAX-size advisory, but every 7.5.22+ release exposes four additional high-severity
+// extraction flaws, including a symlink escape and permanent deadlocks. Keeping 7.5.21 leaves the
+// smaller known vulnerable surface.
+// The E2B runtime dependency only creates an outbound archive from local template inputs; every
+// extraction path is build, install, or release tooling reading fixed upstream artifacts or
+// repository-owned files. No product request path extracts a user-provided archive.
+//
+// Lifts when tar 7 receives a backport, or when the repository moves to Node >=22 and all consumers
+// are verified against tar 8. Re-review by the expiry date because these include high-severity path
+// traversal and resource-exhaustion flaws.
+const acceptedTar7Advisories = [
+  "GHSA-wpwg-r92p-fjjh",
+  "GHSA-rgjp-p5j7-w36x",
+  "GHSA-qv2w-fc3h-pm27",
+  "GHSA-p96f-8xj2-g85p",
+  "GHSA-mpg7-vg3p-wc3m",
+  "GHSA-mhqm-9wj8-w7r4",
+  "GHSA-jmj2-9c5q-vw73",
+  "GHSA-hqgx-p3r3-2cfg",
+  "GHSA-gvrf-jx37-rjv5",
+  "GHSA-4pf9-5fpx-xmr6",
+  "GHSA-3wwj-8j6r-q339",
+  "GHSA-ffhw-4r4q-5cwv",
+  "GHSA-7c32-79xj-j3jp",
+  "GHSA-ph3c-p786-j4rp",
+].map((ghsa) => ({
+  ghsa,
+  package: "tar",
+  expiresOn: "2026-12-31",
+}));
+
 // `bun audit` fails the build on any advisory in the dependency tree. A transitive advisory can
 // have no safe upgrade, so this wrapper accepts named advisories instead of dropping the whole
 // gate. Every exception carries the reason it cannot be fixed, the condition that lifts it, and an
@@ -44,6 +77,7 @@ const acceptedAdvisories = [
     // tools move to zod >= 4.6.6.
     expiresOn: "2027-02-28",
   },
+  ...acceptedTar7Advisories,
 ];
 
 const audit = spawnSync("bun", ["audit", "--json"], { encoding: "utf8" });
