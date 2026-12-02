@@ -145,9 +145,9 @@
     "glob@^13": "14.0.6",
     "ip-address@^10": "10.7.6",
     "js-yaml@^4": "4.3.2",
-    "minimatch@^10": "11.0.5",
-    "minimatch@^9": "11.0.5",
-    "node-forge": "1.4.3",
+    "minimatch@^10": "11.0.10",
+    "minimatch@^9": "11.0.10",
+    "node-forge": "1.4.4",
     "path-to-regexp@^6": "6.3.0",
     "path-to-regexp@^8": "8.4.2",
     "postcss": "$postcss",
@@ -171,6 +171,7 @@
     "smol-toml@^1": "1.9.0",
     "source-map-js": "1.2.2",
     "tar": "7.5.22",
+    "terser": "5.51.4",
     "undici@^5": "6.29.1",
     "undici@^6": "6.29.1",
     "undici@^7": "7.30.2",
@@ -179,6 +180,7 @@
     "uuid@^7": "11.1.1",
     "uuid@^9": "11.1.1",
     "vite@^8": "8.3.6",
+    "ws@8.21.0": "8.23.1",
     "zod@4.1.11": "4.6.7"
   },
   "trustedDependencies": [
