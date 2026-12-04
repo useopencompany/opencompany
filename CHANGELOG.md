@@ -40,11 +40,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - preview chats and tasks from the iphone sidebar without a crash, including conversations you have not opened on that device (#2051) — @monsterdeveloper.
 - signing out of the iphone app now finishes correctly when you return from the browser (#2045) — @monsterdeveloper.
 
-### Security
-<!-- Hold #2125 here until its production web deployment succeeds. Release Production run 46381396600 deployed the runner, but the web release failed before deployment. -->
-
-- invalid form submissions are rejected without a server error (#2125) — @louis.
-
 ## [1.36.0] - 2026-11-17
 
 ### Added
@@ -71,6 +66,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 - sign-in and sign-up pages now reject form submissions from other sites without a server error (#2112) — @louis.
+- invalid form submissions are rejected without a server error (#2125) — @louis.
 
 ## [1.35.1] - 2026-09-25
 
