@@ -15,7 +15,12 @@ export const RENEW_WITHIN_DAYS = 30;
 export const PREFLIGHT_MIN_DAYS = 7;
 export const REDEPLOY_WITHIN_DAYS = 10;
 
+// lego issues with `--key-type ec384`. The release preflight still accepts the P-256 certificates
+// issued before that, and the next renewal replaces them.
+export const RUNNER_TLS_KEY_CURVE = "P-384";
+
 const DAY_MS = 24 * 60 * 60 * 1000;
+const CURVE_NAMES = { prime256v1: "P-256", secp384r1: "P-384", secp521r1: "P-521" };
 
 // Reads a certificate and its key without throwing: `problems` lists everything wrong.
 export function inspectCertificate({ certificatePem, privateKeyPem, now = new Date() }) {
@@ -49,6 +54,7 @@ export function inspectCertificate({ certificatePem, privateKeyPem, now = new Da
     fingerprint: certificate.fingerprint256,
     hosts,
     issuer: certificate.issuer.replaceAll("\n", ", "),
+    keyCurve: keyCurve(certificate),
   };
 }
 
@@ -58,6 +64,9 @@ export function renewalReason({ certificatePem, privateKeyPem, now = new Date(),
     return "Infisical /runner has no certificate";
   const inspection = inspectCertificate({ certificatePem, privateKeyPem, now });
   if (inspection.problems.length > 0) return inspection.problems.join("; ");
+  if (inspection.keyCurve !== RUNNER_TLS_KEY_CURVE) {
+    return `it has a ${inspection.keyCurve} key, not ${RUNNER_TLS_KEY_CURVE}`;
+  }
   if (inspection.daysLeft <= RENEW_WITHIN_DAYS) {
     return `it expires in ${Math.floor(inspection.daysLeft)} days`;
   }
@@ -75,6 +84,13 @@ export function servedCertificateAction({ served, stored }) {
   const coversHosts = RUNNER_TLS_HOSTS.every((host) => served.hosts.includes(host));
   if (coversHosts && served.daysLeft > REDEPLOY_WITHIN_DAYS) return "ok";
   return served.fingerprint === stored.fingerprint ? "renewal-failed" : "redeploy";
+}
+
+// "P-256", "P-384" or "P-521" for an ECDSA key; otherwise the key type, such as "rsa".
+function keyCurve(certificate) {
+  const { asymmetricKeyType, asymmetricKeyDetails } = certificate.publicKey;
+  const curve = asymmetricKeyDetails?.namedCurve;
+  return (curve && CURVE_NAMES[curve]) ?? curve ?? asymmetricKeyType ?? "unknown";
 }
 
 function subjectAltNames(certificate) {

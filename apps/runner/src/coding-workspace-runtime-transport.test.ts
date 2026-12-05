@@ -43,6 +43,7 @@ describe("opencompany coding workspace preview response headers", () => {
         "set-cookie": ["session=abc; Domain=3000-sandbox.e2b.app; Path=/; HttpOnly"],
         "x-frame-options": "DENY",
         "content-security-policy": "default-src 'self'; frame-ancestors 'none'",
+        "strict-transport-security": "max-age=0",
       },
       "3000-sandbox.e2b.app",
       "signed.preview.opencompany.example.com",
@@ -54,6 +55,7 @@ describe("opencompany coding workspace preview response headers", () => {
     expect(headers.location).toBe("https://signed.preview.opencompany.example.com/dashboard");
     expect(headers["set-cookie"]).toEqual(["session=abc; Path=/; HttpOnly"]);
     expect(headers["x-frame-options"]).toBeUndefined();
+    expect(headers["strict-transport-security"]).toBeUndefined();
     expect(headers["content-security-policy"]).toBe(
       "default-src 'self'; frame-ancestors https://opencompany.example.com",
     );

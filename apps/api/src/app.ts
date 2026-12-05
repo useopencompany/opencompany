@@ -289,6 +289,8 @@ export type CreateApiAppInput = {
   }) => Promise<AutoModelRoutingResolution>;
 };
 
+export const STRICT_TRANSPORT_SECURITY = "max-age=15552000; includeSubDomains";
+
 export function createApiApp(input: CreateApiAppInput) {
   const notifier: RunEventNotifier = input.notifier ?? new PollingRunEventNotifier();
   const rateLimiter = input.rateLimiter ?? new InMemoryApiRateLimiter();
@@ -2817,6 +2819,13 @@ export function createApiApp(input: CreateApiAppInput) {
 
   const app = createV1Router(handlers, {
     beforeRoutes(router) {
+      // kamal-proxy terminates TLS but cannot add HSTS. secureHeaders() below covers only /v1 and
+      // /public, so this sets the same value on every response, including /healthz, webhooks,
+      // OAuth callbacks, 404s and errors. No `preload`: the apex domains are on Vercel.
+      router.use("*", async (c, next) => {
+        await next();
+        c.header("Strict-Transport-Security", STRICT_TRANSPORT_SECURITY);
+      });
       router.use("/public/*", secureHeaders());
       router.use(
         "/public/*",
