@@ -205,11 +205,13 @@ Let's Encrypt's HTTP challenge cannot issue `*.work.opencompany.space`, so the r
 certificate for all three hosts, issued with a DNS-01 challenge.
 `.github/workflows/renew-runner-cert.yml` runs every Monday and on dispatch:
 
-1. It reads the certificate from Infisical `/runner`. With 30 days or less left, or when the stored
-   pair is invalid, it issues a new one with lego and the Vercel DNS provider. `VERCEL_DNS_API_TOKEN`
-   and `VERCEL_ORG_ID` from `/release` create the TXT records. Both `opencompany.chat` and
-   `opencompany.space` are on Vercel DNS.
-2. It writes `RUNNER_TLS_PRIVATE_KEY_PEM` and `RUNNER_TLS_CERTIFICATE_PEM` to `/runner`.
+1. It reads the certificate from Infisical `/runner`. With 30 days or less left, when the stored
+   pair is invalid, or when its key is not ECDSA P-384, it issues a new one with lego and the Vercel
+   DNS provider. `VERCEL_DNS_API_TOKEN` and `VERCEL_ORG_ID` from `/release` create the TXT records.
+   Both `opencompany.chat` and `opencompany.space` are on Vercel DNS.
+2. It writes `RUNNER_TLS_PRIVATE_KEY_PEM` and `RUNNER_TLS_CERTIFICATE_PEM` to `/runner`. lego runs
+   with `--key-type ec384`, and `scripts/runner-cert.mjs store` refuses a certificate whose key is
+   not P-384.
 3. It reads the certificate `runner.opencompany.chat` serves. kamal-proxy loads the certificate only
    when the runner deploys, so a renewal goes live with the next runner release. Once the served
    certificate has 10 days or less and Infisical holds a newer one, the workflow dispatches
@@ -223,7 +225,27 @@ certificate.
 seconds. Prefer a runner release.
 
 The release preflight refuses a runner release without a certificate, or with one that is invalid,
-misses a host, does not match its key or has 7 days or less left.
+misses a host, does not match its key or has 7 days or less left. It accepts a P-256 key, so the
+certificates issued before the switch to P-384 keep releasing until the next renewal replaces them.
+
+The API certificate stays P-256. kamal-proxy issues it with Go's `autocert`, which generates P-256
+keys and has no setting to change that. [golang/go#83663](https://github.com/golang/go/issues/83663)
+proposes P-384 as the `autocert` default and treating cached P-256 certificates as stale. If it
+lands as proposed and a kamal-proxy release picks it up, upgrading kamal-proxy re-issues the API
+certificate without config changes. Moving the API to a lego certificate
+like the runner's would tie API TLS to the weekly renewal and a release to load it.
+
+## HSTS
+
+kamal-proxy has no HSTS setting, so both apps send
+`Strict-Transport-Security: max-age=15552000; includeSubDomains` on every HTTP response. The API sets
+it in a global Hono middleware in `apps/api/src/app.ts`. The runner sets it in the HTTP server
+factory in `apps/runner/src/coding-workspace-runtime-transport.ts`, before routing, so Fastify
+routes and proxied previews on `*.work.opencompany.space` both carry it. The runner drops any HSTS
+header a sandbox preview sends, so a preview cannot shorten or clear the policy for its host.
+
+The header has no `preload`. Preload would need `includeSubDomains` on the apex domains, which are
+on Vercel, not this server.
 
 ## Rollback
 

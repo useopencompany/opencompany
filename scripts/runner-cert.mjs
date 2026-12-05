@@ -16,6 +16,7 @@ import {
   inspectCertificate,
   parseSubjectAltNames,
   RUNNER_TLS_HOSTS,
+  RUNNER_TLS_KEY_CURVE,
   renewalReason,
   servedCertificateAction,
 } from "./lib/runner-cert.mjs";
@@ -58,7 +59,14 @@ async function store() {
   if (inspection.problems.length > 0) {
     throw new Error(`The issued certificate is unusable: ${inspection.problems.join("; ")}.`);
   }
+  // Storing a P-256 certificate would make every later plan renew it again.
+  if (inspection.keyCurve !== RUNNER_TLS_KEY_CURVE) {
+    throw new Error(
+      `The issued certificate has a ${inspection.keyCurve} key, not ${RUNNER_TLS_KEY_CURVE}. Check lego's --key-type.`,
+    );
+  }
   console.log(`Issuer: ${inspection.issuer}`);
+  console.log(`Key: ECDSA ${inspection.keyCurve}`);
   console.log(`Hosts: ${inspection.hosts.join(", ")}`);
   console.log(`Expires: ${inspection.notAfter}`);
   console.log(`SHA-256 fingerprint: ${inspection.fingerprint}`);

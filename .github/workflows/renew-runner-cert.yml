@@ -99,7 +99,8 @@ jobs:
           echo "LEGO_BIN=$RUNNER_TEMP/lego" >> "$GITHUB_ENV"
           echo "LEGO_DATA_PATH=$RUNNER_TEMP/lego-data" >> "$GITHUB_ENV"
 
-      # lego names the files after the first domain. The .crt holds the full chain.
+      # lego names the files after the first domain. The .crt holds the full chain. `--key-type ec384`
+      # issues a P-384 leaf key instead of lego's default P-256; `runner-cert.mjs store` checks it.
       - name: Issue the certificate
         if: ${{ steps.plan.outputs.renew == 'true' }}
         env:
@@ -113,6 +114,7 @@ jobs:
           server=https://acme-v02.api.letsencrypt.org/directory
           if [[ "$STAGING" == "true" ]]; then server=https://acme-staging-v02.api.letsencrypt.org/directory; fi
           "$LEGO_BIN" --accept-tos --path "$LEGO_DATA_PATH" --server "$server" \
+            --key-type ec384 \
             --dns vercel --dns.resolvers 1.1.1.1:53 \
             --domains runner.opencompany.chat \
             --domains work.opencompany.space \

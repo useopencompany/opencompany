@@ -63,6 +63,11 @@ type PreviewTarget = {
   port: number;
 };
 
+// kamal-proxy terminates TLS but cannot add HSTS, so the runner sends it on every HTTP response for
+// runner.opencompany.chat, work.opencompany.space and the signed preview hosts beneath it. It
+// matches the API's value. No `preload`: the apex domains live on Vercel, not behind this server.
+export const STRICT_TRANSPORT_SECURITY = "max-age=15552000; includeSubDomains";
+
 type RunnerServerFactory = (
   handler: (request: IncomingMessage, response: ServerResponse) => void,
   options: Record<string, unknown>,
@@ -98,6 +103,8 @@ export function createCodingWorkspaceTransport(env: RunnerEnv) {
 
   const serverFactory: RunnerServerFactory = (handler) => {
     const server = http.createServer((request, response) => {
+      // Set before routing so Fastify replies, errors and proxied previews all carry it.
+      response.setHeader("strict-transport-security", STRICT_TRANSPORT_SECURITY);
       if (isPreviewRequest(request, env.previewBaseDomain)) {
         void proxyPreviewHttp(request, response, env, previewCache);
         return;
@@ -932,6 +939,8 @@ export function rewritePreviewResponseHeaders(
         "upgrade",
         "x-frame-options",
         "content-security-policy",
+        // The preview host is ours: a sandbox app must not shorten or clear its HSTS policy.
+        "strict-transport-security",
       ].includes(name)
     )
       continue;
