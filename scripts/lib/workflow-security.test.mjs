@@ -242,6 +242,12 @@ test("runner certificate issuance keeps the lego binary separate from its data d
   assert.doesNotMatch(workflow, /--path "\$LEGO_BIN"/u);
 });
 
+test("runner certificate issuance requests a P-384 leaf key", async () => {
+  const workflow = await readFile(runnerCertificateWorkflowUrl, "utf8");
+
+  assert.match(workflow, /--key-type ec384 \\\n/u);
+});
+
 test("desktop releases are manual, main-only, and verified before publishing", async () => {
   const workflow = await readFile(desktopReleaseWorkflowUrl, "utf8");
 

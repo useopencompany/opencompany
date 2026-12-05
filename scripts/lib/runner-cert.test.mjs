@@ -15,7 +15,7 @@ import {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-function selfSigned({ hosts = RUNNER_TLS_HOSTS, days = 90 } = {}) {
+function selfSigned({ hosts = RUNNER_TLS_HOSTS, days = 90, curve = "secp384r1" } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "runner-cert-"));
   try {
     execFileSync(
@@ -26,7 +26,7 @@ function selfSigned({ hosts = RUNNER_TLS_HOSTS, days = 90 } = {}) {
         "-newkey",
         "ec",
         "-pkeyopt",
-        "ec_paramgen_curve:prime256v1",
+        `ec_paramgen_curve:${curve}`,
         "-nodes",
         "-subj",
         `/CN=${hosts[0]}`,
@@ -58,6 +58,7 @@ test("accepts a certificate that covers every runner host with its own key", () 
 
   assert.deepEqual(inspection.problems, []);
   assert.deepEqual(inspection.hosts, RUNNER_TLS_HOSTS);
+  assert.equal(inspection.keyCurve, "P-384");
   assert.ok(inspection.daysLeft > 89 && inspection.daysLeft <= 90);
   assert.match(inspection.fingerprint, /^[0-9A-F]{2}(:[0-9A-F]{2}){31}$/u);
 });
@@ -77,6 +78,22 @@ test("reports a missing host, a foreign key and garbage", () => {
   assert.deepEqual(inspectCertificate({ certificatePem: "nope", privateKeyPem: "" }).problems, [
     "the certificate is not a PEM X.509 certificate",
   ]);
+});
+
+test("accepts a matching P-256 pair until a renewal replaces it", () => {
+  const legacy = selfSigned({ curve: "prime256v1" });
+  const inspection = inspectCertificate(legacy);
+
+  assert.deepEqual(inspection.problems, []);
+  assert.equal(inspection.keyCurve, "P-256");
+  assert.equal(renewalReason(legacy), "it has a P-256 key, not P-384");
+  assert.deepEqual(
+    inspectCertificate({
+      certificatePem: legacy.certificatePem,
+      privateKeyPem: current.privateKeyPem,
+    }).problems,
+    ["the private key does not match the certificate"],
+  );
 });
 
 test("renews a month ahead, on request, or when the stored pair is unusable", () => {

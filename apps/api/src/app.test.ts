@@ -50,7 +50,7 @@ import {
   V1_BROWSER_REQUEST_HEADERS,
 } from "@opencompany/protocol";
 import { describe, expect, it, vi } from "vitest";
-import { createApiApp } from "./app";
+import { createApiApp, STRICT_TRANSPORT_SECURITY } from "./app";
 import type { AttachmentUploadService } from "./attachments";
 import { createWorkOsApiAuthenticator } from "./auth";
 import type { ChatResourceService } from "./chat-resources";
@@ -347,6 +347,34 @@ describe("canonical Hono API", () => {
     expect(handle).toHaveBeenCalledOnce();
     expect(handle.mock.calls[0]?.[0].headers.get("authorization")).toBe("Bearer narrow-ticket");
     expect((await app.request("/mcp/plugins/slack", { method: "GET" })).status).toBe(404);
+  });
+
+  it("sends HSTS on every response, not only /v1 and /public", async () => {
+    const app = testApp(fakeRepository(), {
+      // A webhook answers with a fetch-style Response; another throws into onError.
+      githubAppIngress: {
+        webhook: async () => Response.json({ ok: true }, { status: 202 }),
+      } as unknown as NonNullable<Parameters<typeof createApiApp>[0]["githubAppIngress"]>,
+      sentry: {
+        webhook: async () => {
+          throw new Error("webhook exploded");
+        },
+      } as unknown as NonNullable<Parameters<typeof createApiApp>[0]["sentry"]>,
+    });
+    const responses = await Promise.all([
+      app.request("/healthz"),
+      app.request("/no-such-route"),
+      app.request("/webhooks/github", { method: "POST", body: "{}" }),
+      app.request("/webhooks/sentry", { method: "POST", body: "{}" }),
+      app.request("/v1/tasks"),
+    ]);
+
+    expect(responses.map((response) => response.status)).toEqual([200, 404, 202, 500, 200]);
+    for (const response of responses) {
+      expect(response.headers.get("strict-transport-security")).toBe(STRICT_TRANSPORT_SECURITY);
+    }
+    // Only the HSTS header goes global; the rest of secureHeaders() stays on /v1 and /public.
+    expect(responses[0]?.headers.get("x-frame-options")).toBeNull();
   });
 
   it("reports the deployed API release for expected-SHA health gates", async () => {

@@ -1,5 +1,8 @@
+import http from "node:http";
+import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { mintCodingWorkspaceAccess } from "./coding-workspace-runtime";
+import { STRICT_TRANSPORT_SECURITY } from "./coding-workspace-runtime-transport";
 import { verifyDictationTicket } from "./dictation-auth";
 import { startInfisicalAuthFlow } from "./infisical-auth";
 import { getSandboxLifecycleStatus, killSandbox } from "./sandbox";
@@ -119,6 +122,36 @@ describe("runner server CORS", () => {
 
     expect(response.statusCode).toBe(200);
     expect(response.headers["access-control-allow-origin"]).toBeUndefined();
+  });
+});
+
+describe("runner HSTS", () => {
+  // inject() bypasses the HTTP server factory that sets the header, so these tests listen.
+  async function requestHeaders(path: string, host: string) {
+    const server = createServer({ ...env, previewBaseDomain: "work.example.test" });
+    servers.push(server);
+    await server.listen({ host: "127.0.0.1", port: 0 });
+    const { port } = server.server.address() as AddressInfo;
+    return new Promise<{ status: number; headers: http.IncomingHttpHeaders }>((resolve, reject) => {
+      http
+        .get({ host: "127.0.0.1", port, path, headers: { host } }, (response) => {
+          response.resume();
+          resolve({ status: response.statusCode ?? 0, headers: response.headers });
+        })
+        .on("error", reject);
+    });
+  }
+
+  it("sends HSTS on runner routes, unknown routes and preview replies", async () => {
+    const health = await requestHeaders("/healthz", "runner.example.test");
+    const missing = await requestHeaders("/missing", "work.example.test");
+    const preview = await requestHeaders("/", "not-a-capability.work.example.test");
+
+    expect([health.status, missing.status, preview.status]).toEqual([200, 404, 502]);
+    for (const response of [health, missing, preview]) {
+      expect(response.headers["strict-transport-security"]).toBe(STRICT_TRANSPORT_SECURITY);
+    }
+    expect(health.headers["x-frame-options"]).toBeUndefined();
   });
 });
 
