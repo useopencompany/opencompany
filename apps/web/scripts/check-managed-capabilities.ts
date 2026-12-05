@@ -1,3 +1,4 @@
+import { isManagedCapabilityActionKilled } from "@opencompany/agent/capabilities/kill-switch";
 import {
   isImageGenerationActionSpec,
   MANAGED_CAPABILITY_ACTIONS,
@@ -22,6 +23,12 @@ const unavailableContracts = new Set<string>();
 const inspections = new Map<string, Promise<MonidInspection>>();
 for (const action of MANAGED_CAPABILITY_ACTIONS) {
   if (isImageGenerationActionSpec(action)) continue;
+  // A disabled action never reaches users, so its provider contract cannot block a release. This
+  // lets OPENCOMPANY_DISABLED_MANAGED_CAPABILITY_ACTIONS retire an endpoint the broker dropped.
+  if (isManagedCapabilityActionKilled(action.id)) {
+    console.log(`SKIP ${action.provider} ${action.endpoint} (${action.id} is disabled)`);
+    continue;
+  }
   const contractKey = `${action.provider}:${action.endpoint}`;
   let inspection = inspections.get(contractKey);
   if (!inspection) {
