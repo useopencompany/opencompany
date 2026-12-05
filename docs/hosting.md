@@ -39,7 +39,7 @@ These steps are manual and run once, as root on a fresh server.
    usermod -aG docker main
    ```
 
-2. Harden sshd. In `/etc/ssh/sshd_config.d/50-hardening.conf` set `PermitRootLogin no` and
+2. Harden sshd. In `/etc/ssh/sshd_config.d/00-hardening.conf` set `PermitRootLogin no` and
    `PasswordAuthentication no`, then `systemctl reload ssh`. Keep a root session open until a new
    `ssh main@91.99.204.222` works. Leave TCP forwarding on, because Kamal tunnels through
    `ssh -W 127.0.0.1:22`. `sshd -T` must show `allowtcpforwarding yes` (or `local`),
