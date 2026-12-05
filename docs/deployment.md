@@ -44,6 +44,11 @@ For an endpoint-not-found response, inspect a supported replacement before updat
 contract, then rerun `bun run web:capabilities:contract`. TikTok comments use the App V3
 `/api/v1/tiktok/app/v3/fetch_video_comments` endpoint with integer cursors in `queryParams`.
 
+If no replacement exists yet, add the action IDs to `OPENCOMPANY_DISABLED_MANAGED_CAPABILITY_ACTIONS`
+in Infisical `prod` `/api` and `/runner`. The agent stops offering a disabled action, and the release
+check skips its contract. The six `seo.*` Semrush actions are disabled this way since Monid dropped
+Semrush on 2026-12-05; remove them from the list once they move to another provider.
+
 While the release job waits for the production lock, the `build-images` job builds each selected
 backend image with `kamal build push` and pushes it to GHCR, tagged with the release SHA. A failed
 build stops the release before anything changes in production.

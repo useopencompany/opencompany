@@ -25,6 +25,7 @@ import {
 import type { ManagedCapabilityMonidActionSpec } from "./catalog";
 import { assertManagedCapabilityInspection } from "./contract";
 import { hashCapabilityInput } from "./hash";
+import { isManagedCapabilitiesKilled, isManagedCapabilityActionKilled } from "./kill-switch";
 import { billedPriceUnits, type ManagedCapabilityPrice } from "./lead-research";
 import {
   isTerminalMonidRun,
@@ -41,22 +42,10 @@ export const CAPABILITY_ASYNC_RUNS_PER_TURN = 6;
 export const CAPABILITY_POLL_MAX_MS = 120_000;
 export const CAPABILITY_ACTION_TIMEOUT_MS = 125_000;
 export const assertInspectionMatches = assertManagedCapabilityInspection;
+export { isManagedCapabilitiesKilled, isManagedCapabilityActionKilled };
 
 const DEFAULT_POLL_INTERVAL_MS = 1_500;
 const ACTION_QUOTE_TIMEOUT_MS = 20_000;
-
-export function isManagedCapabilitiesKilled() {
-  return process.env.OPENCOMPANY_MANAGED_CAPABILITIES_KILL_SWITCH === "true";
-}
-
-export function isManagedCapabilityActionKilled(actionId: string) {
-  return new Set(
-    (process.env.OPENCOMPANY_DISABLED_MANAGED_CAPABILITY_ACTIONS ?? "")
-      .split(",")
-      .map((value) => value.trim())
-      .filter(Boolean),
-  ).has(actionId);
-}
 
 export async function evaluateManagedCapabilityApproval(input: {
   spec: ManagedCapabilityMonidActionSpec;
