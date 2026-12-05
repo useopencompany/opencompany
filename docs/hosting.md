@@ -17,7 +17,7 @@ kamal-proxy :80/:443
 | | |
 | --- | --- |
 | Machine | Hetzner Cloud CPX22, `nbg1`, `91.99.204.222` |
-| SSH | `main@91.99.204.222`, port 22, key only |
+| SSH | `main@91.99.204.222`, port 22, key only. OpenSSH 10.0p2 offers `mlkem768x25519-sha256` and `sntrup761x25519-sha512`; Kamal connects only over `sntrup761x25519-sha512@openssh.com` ([Kamal's SSH connection](#kamals-ssh-connection)) |
 | Docker | from get.docker.com. `main` is in the `docker` group, so Kamal never needs sudo |
 | Firewall | Hetzner Cloud Firewall, inbound 22, 80 and 443 only |
 | Backups | Hetzner backups on |
@@ -39,9 +39,11 @@ These steps are manual and run once, as root on a fresh server.
    usermod -aG docker main
    ```
 
-2. Harden sshd. In `/etc/ssh/sshd_config.d/50-hardening.conf` set `PermitRootLogin no` and
+2. Harden sshd. In `/etc/ssh/sshd_config.d/00-hardening.conf` set `PermitRootLogin no` and
    `PasswordAuthentication no`, then `systemctl reload ssh`. Keep a root session open until a new
-   `ssh main@91.99.204.222` works.
+   `ssh main@91.99.204.222` works. Leave TCP forwarding on, because Kamal tunnels through
+   `ssh -W 127.0.0.1:22`. `sshd -T` must show `allowtcpforwarding yes` (or `local`),
+   `disableforwarding no` and `permitopen any`, and sshd must listen on 127.0.0.1.
 3. Install `fail2ban` and `unattended-upgrades`, and add 4 GB of swap:
 
    ```sh
@@ -128,8 +130,9 @@ selects them:
    `DATABASE_URL` holds the migration URL.
 3. After migrations, `scripts/release-kamal-services.mjs` runs
    `kamal deploy --skip-push --version <sha>` for both apps in parallel. Each process gets its own
-   folder's values plus `PATH`, `HOME`, the ssh-agent socket and the GHCR login. The runner also gets
-   the release-owned Vercel access-token triple used by its browser sandboxes.
+   folder's values plus `PATH`, `HOME`, the ssh-agent socket and the GHCR login. Kamal's
+   `proxy_command` needs all three to find `ssh`, the key and `~/.ssh/known_hosts`; see
+   [Kamal's SSH connection](#kamals-ssh-connection). The runner also gets the release-owned Vercel access-token triple used by its browser sandboxes.
    `/electric` stays out, because a deploy never boots the accessory. Each app's release smoke then
    requires `/healthz` to report the SHA.
 4. A cancelled release runs `kamal lock release` for the apps it selected. Removing a lock nobody
@@ -143,6 +146,41 @@ can still deploy and record its successful release while the overall workflow re
 site. Every selected Vercel build must be available before migrations begin. The web telemetry
 credential probe runs after its build and before deployment, so rejected credentials block web
 without discarding the build that establishes migration safety.
+
+## Kamal's SSH connection
+
+Kamal 2.12 connects through net-ssh, which has no post-quantum key exchange. Its best method is
+`curve25519-sha256`. Both `config/deploy.yml` files therefore set `ssh.proxy_command`, which Kamal
+hands to `Net::SSH::Proxy::Command`:
+
+```sh
+ssh -o BatchMode=yes -o StrictHostKeyChecking=yes \
+  -o KexAlgorithms=sntrup761x25519-sha512@openssh.com \
+  -p %p -W 127.0.0.1:22 main@%h
+```
+
+The system OpenSSH client makes the connection that crosses the internet, and net-ssh runs its own
+handshake inside that tunnel. Each Kamal connection shows up twice in the server's auth log:
+`Accepted publickey for main from <client IP>`, then the same from `127.0.0.1`.
+
+- `KexAlgorithms` lists one method on purpose. A server that offers no PQ method fails the
+  connection with `no matching key exchange method found` instead of falling back. The GitHub
+  runners' OpenSSH 9.6p1 knows no other PQ name. `mlkem768x25519-sha256` and the unsuffixed
+  `sntrup761x25519-sha512` make it exit with `Bad SSH2 KexAlgorithms`. Add `mlkem768x25519-sha256`
+  in front once every client runs OpenSSH 9.9 or newer.
+- `BatchMode` and `StrictHostKeyChecking` make a missing agent key or unknown host key fail
+  instead of prompting. net-ssh checks the same host key again on the inner hop, because it still
+  connects as `91.99.204.222`.
+- `-W 127.0.0.1:22` ends the tunnel at the server's own sshd over loopback. `-W %h:%p` would send
+  the inner hop back out to the public address, where it depends on the Hetzner firewall and
+  hairpin routing, and the auth log could not tell it apart from a direct connection.
+- The user is written as `main`, not `%r`. net-ssh fills `%r` only from an ssh_config
+  `RemoteUser`, not from Kamal's `ssh.user`, and raises otherwise.
+
+To run Kamal by hand, your machine needs an ssh-agent holding a key in `~main/.ssh/authorized_keys`
+and the server's host keys in `~/.ssh/known_hosts`. On macOS this uses Apple's `/usr/bin/ssh`,
+whose `/etc/ssh/crypto.conf` puts `ecdh-sha2-nistp256` first. The pinned `KexAlgorithms` overrides
+that, so a manual run is PQ too.
 
 ## Running a Kamal command
 
@@ -239,6 +277,13 @@ migrations are additive, so an older image runs on the newer schema; check
   log in.
 - `response_timeout: 0` means a backend that never sends headers holds the connection until the
   client gives up.
+- Only the outer SSH hop is post-quantum. net-ssh's own handshake inside the tunnel stays classical
+  (`curve25519-sha256` or ECDH), but that traffic never leaves the server's loopback.
+- sshd logs the negotiated key exchange only at `LogLevel DEBUG1`. At the default level the auth
+  log shows the second login from `127.0.0.1`, which proves the tunnel ran. The client allows no
+  other method, so a successful connection proves the key exchange.
+- Kamal cannot connect if sshd stops allowing TCP forwarding or stops listening on 127.0.0.1.
+  The error reads `open failed: administratively prohibited` and `stdio forwarding failed`.
 - One server is a single point of failure. Hetzner backups are the way back.
 - Docker restarts a container that exits, not one that is up and failing `/healthz`. Better Stack
   detects unhealthy public endpoints, but recovery still requires an operator or a release.
