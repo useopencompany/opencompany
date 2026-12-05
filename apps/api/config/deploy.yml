@@ -185,3 +185,9 @@ accessories:
 
 ssh:
   user: main
+  # Kamal's net-ssh has no post-quantum key exchange, so the system ssh client carries each
+  # connection and net-ssh runs its own handshake inside that tunnel. OpenSSH 9.6 on the CI image
+  # knows only sntrup761x25519-sha512@openssh.com of the server's PQ methods; any other name makes
+  # it exit. The tunnel ends at the server's own sshd on 127.0.0.1, so the inner hop never leaves
+  # the machine and shows up as 127.0.0.1 in the auth log. docs/hosting.md covers the setup.
+  proxy_command: ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o KexAlgorithms=sntrup761x25519-sha512@openssh.com -p %p -W 127.0.0.1:22 main@%h
