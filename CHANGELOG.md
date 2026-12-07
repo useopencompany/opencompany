@@ -40,11 +40,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - preview chats and tasks from the iphone sidebar without a crash, including conversations you have not opened on that device (#2051) — @monsterdeveloper.
 - signing out of the iphone app now finishes correctly when you return from the browser (#2045) — @monsterdeveloper.
 
-### Security
-<!-- Hold #2125 here until its production web deployment succeeds. Release Production run 46381396600 deployed the runner, but the web release failed before deployment. -->
-
-- invalid form submissions are rejected without a server error (#2125) — @louis.
-
 ## [1.36.0] - 2026-11-17
 
 ### Added
@@ -53,6 +48,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - slimmer scrollbars leave more room for your chats and sidebar (#2044) — @monsterdeveloper.
 - coding sandboxes now run in europe. the first time you continue a chat from before the move, it gets a fresh sandbox; files left only in the old sandbox do not carry over (#2109) — @monsterdeveloper.
+
+### Removed
+- seo lookups are temporarily unavailable because the provider removed access. this affects domain overviews, ranking keywords, top pages, organic competitors, keyword metrics, and backlink overviews (#2150) — @monsterdeveloper.
 
 ### Fixed
 - chat can open and interact with websites again after a server configuration issue prevented its browser from starting (#2118) — @louis.
@@ -70,6 +68,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - opening a chat while signed out now takes you to sign in before trying to load the conversation (#2042) — @louis.
 
 ### Security
+- coding previews now tell your browser to keep using secure connections on future visits (#2149) — @monsterdeveloper.
+- invalid form submissions are rejected without a server error (#2125) — @louis.
 - sign-in and sign-up pages now reject form submissions from other sites without a server error (#2112) — @louis.
 
 ## [1.35.1] - 2026-09-25
