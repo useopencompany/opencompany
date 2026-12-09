@@ -175,14 +175,17 @@ dependency cannot leave a silent hole behind. Prefer an override or an upstream 
 exception only when no released version is both patched and compatible, and record why in the
 script rather than in a commit message.
 
-Two advisories outside decode-uri-component have no patched release on the version line we depend
-on. The zod 3.x copies (GHSA-mrhx-c7xc-m3w5) come from `@expo/cli` and the Vercel CLI builders,
-which validate repository config rather than request data. Our own packages use zod 4.6.7. The
-picomatch 4.x copies (GHSA-fc5q-39xc-vjpf) come from Expo, Vite, Rollup, Vercel build tooling, and
-their transitive file globbers. Those paths compile repository-owned patterns and do not accept
-glob patterns from production requests. The picomatch exception expires on 2026-12-31 and the zod
-exception expires on 2027-02-28. Re-review either exception before its tools process untrusted
-input.
+The zod 3.x copies (GHSA-mrhx-c7xc-m3w5) come from `@expo/cli` and the Vercel CLI builders, which
+validate repository config rather than request data. Our own packages use zod 4.6.7. The exception
+expires on 2027-02-28 and must be re-reviewed before those tools process untrusted input.
+
+The root `tar` override remains on 7.5.21. Version 7.5.24 fixes one PAX-size advisory, but every
+7.5.22+ release exposes four additional high-severity extraction flaws, including a symlink escape
+and permanent deadlocks. The first release that clears the full group is 8.0.2, which requires Node
+22 while this repository supports Node 20. E2B uses tar to create outbound template archives; the
+extraction consumers are build, install, and release tools reading fixed upstream artifacts or
+repository-owned files. The individual tar exceptions expire on 2026-12-31 and lift when tar 7
+receives a safe backport, or when the repository and every consumer can move to tar 8.
 
 `node-forge` is overridden to 1.4.3, which includes the nested DigestAlgorithm element-count fix
 for GHSA-86w9-cpqp-85rv. The Policy job keeps `scripts/lib/node-forge.test.mjs` as a regression
