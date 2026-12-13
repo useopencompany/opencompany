@@ -54,7 +54,7 @@
     "@vercel/sandbox": "^3.2.1",
     "ai": "^7.0.177",
     "ajv": "8.20.0",
-    "convex": "1.45.0",
+    "convex": "1.48.0",
     "drizzle-orm": "^0.45.4",
     "jose": "^6.2.18",
     "mcp-handler": "^1.1.0",
