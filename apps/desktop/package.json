@@ -24,7 +24,7 @@
     "electron-builder": "26.18.0",
     "electron-updater": "6.8.11",
     "esbuild": "0.28.2",
-    "plist": "5.1.2",
+    "plist": "5.2.2",
     "typescript": "^6.0.3",
     "vitest": "^4.1.12",
     "yaml": "^2.9.0"
