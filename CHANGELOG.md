@@ -40,9 +40,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - preview chats and tasks from the iphone sidebar without a crash, including conversations you have not opened on that device (#2051) — @monsterdeveloper.
 - signing out of the iphone app now finishes correctly when you return from the browser (#2045) — @monsterdeveloper.
 
-### Security
-<!-- Hold #2125 here until its production web deployment succeeds. Release Production run 46381396600 deployed the runner, but the web release failed before deployment. -->
+## [1.36.1] - 2026-12-29
 
+### Removed
+- seo lookups for domain traffic, rankings, keywords, competitors, and backlinks are temporarily unavailable because the data provider stopped supporting them (#2150) — @monsterdeveloper.
+
+### Security
+- your browser now keeps using secure connections when you return to coding previews (#2149) — @monsterdeveloper.
 - invalid form submissions are rejected without a server error (#2125) — @louis.
 
 ## [1.36.0] - 2026-11-17
