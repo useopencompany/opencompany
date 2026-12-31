@@ -99,7 +99,7 @@ function exportTarget(exportsField, subpath) {
     const [prefix, suffix] = pattern.split("*");
     if (suffix === undefined || !subpath.startsWith(prefix) || !subpath.endsWith(suffix)) continue;
     const match = subpath.slice(prefix.length, subpath.length - suffix.length);
-    return conditionTarget(value)?.replace("*", match);
+    return conditionTarget(value)?.replaceAll("*", () => match);
   }
   return undefined;
 }
