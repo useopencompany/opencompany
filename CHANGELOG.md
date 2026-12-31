@@ -64,6 +64,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - coding sessions recover more reliably from temporary sandbox maintenance errors and interrupted setup downloads (#2041, #2060) — @louis.
 - opening a chat while signed out now takes you to sign in before trying to load the conversation (#2042) — @louis.
 
+### Removed
+- seo research tools for rankings, keywords, competitors, and backlinks are temporarily unavailable because the data provider no longer supports them (#2150) — @monsterdeveloper.
+
 ### Security
 - after your first secure visit, your browser keeps coding previews on https (#2149) — @monsterdeveloper.
 - invalid form submissions are rejected without a server error (#2125) — @louis.
