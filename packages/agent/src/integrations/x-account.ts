@@ -5,6 +5,8 @@ import { and, desc, eq } from "drizzle-orm";
 import { getAppUrl } from "../app-url";
 import type { XAccountProviderState } from "../integration-state";
 
+type DbLike = any;
+
 export type XAccountIntegrationStatePayload = {
   userWorkosId: string;
   returnTo: string;
@@ -57,8 +59,9 @@ export function isXAccountIntegrationConfigured() {
 
 export async function getXAccountIntegrationState(
   userWorkosId: string,
+  db: DbLike = getDb(),
 ): Promise<XAccountProviderState> {
-  const [row] = await getDb()
+  const [row] = await db
     .select({
       id: integrations.id,
       status: integrations.status,

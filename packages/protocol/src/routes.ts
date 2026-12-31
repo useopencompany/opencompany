@@ -98,6 +98,7 @@ import {
   IntegrationCapabilityModeEnvelopeSchema,
   IntegrationResourceOptionsBodySchema,
   IntegrationResourceOptionsEnvelopeSchema,
+  IntegrationStatesEnvelopeSchema,
   IntegrationToolModeEnvelopeSchema,
   InviteWorkspaceMemberBodySchema,
   InvokeWorkflowBodySchema,
@@ -3083,6 +3084,21 @@ export const deleteRepoConfigRoute = createRoute({
 // Provider account commands (#1203 5a2). Static provider paths are registered
 // before the generic {integrationId} routes so they always win route matching.
 
+export const getAttioAccountRoute = createRoute({
+  method: "get",
+  path: "/v1/integration-accounts/attio",
+  tags: ["Integrations"],
+  security: actorSecurity,
+  responses: {
+    200: {
+      description:
+        "The acting user's Attio API-key connection. The key never appears in the response.",
+      content: { "application/json": { schema: AttioAccountStateEnvelopeSchema } },
+    },
+    default: errorResponse,
+  },
+});
+
 export const connectAttioAccountRoute = createRoute({
   method: "put",
   path: "/v1/integration-accounts/attio",
@@ -3333,6 +3349,21 @@ export const disconnectStripeAccountRoute = createRoute({
     200: {
       description: "Workspace Stripe connection removed. Admin only.",
       content: { "application/json": { schema: StripeAccountDeleteEnvelopeSchema } },
+    },
+    default: errorResponse,
+  },
+});
+
+export const getIntegrationStatesRoute = createRoute({
+  method: "get",
+  path: "/v1/integration-states",
+  tags: ["Integrations"],
+  security: actorSecurity,
+  responses: {
+    200: {
+      description:
+        "Primary connection state per provider for the acting user. A provider whose state could not be loaded is null.",
+      content: { "application/json": { schema: IntegrationStatesEnvelopeSchema } },
     },
     default: errorResponse,
   },
@@ -4329,6 +4360,8 @@ export type V1RouteHandlers = {
   connectRenderAccount: RouteHandler<typeof connectRenderAccountRoute>;
   connectStripeAccount: RouteHandler<typeof connectStripeAccountRoute>;
   disconnectStripeAccount: RouteHandler<typeof disconnectStripeAccountRoute>;
+  getIntegrationStates: RouteHandler<typeof getIntegrationStatesRoute>;
+  getAttioAccount: RouteHandler<typeof getAttioAccountRoute>;
   listIntegrationAccounts: RouteHandler<typeof listIntegrationAccountsRoute>;
   getSlackProvisioning: RouteHandler<typeof getSlackProvisioningRoute>;
   startSlackProvisioning: RouteHandler<typeof startSlackProvisioningRoute>;
@@ -4543,6 +4576,7 @@ export function createV1Router(
       // Static provider paths must register before the generic {integrationId}
       // routes so e.g. DELETE /v1/integration-accounts/stripe never captures
       // "stripe" as an integration id.
+      .openapi(getAttioAccountRoute, handlers.getAttioAccount)
       .openapi(connectAttioAccountRoute, handlers.connectAttioAccount)
       .openapi(disconnectAttioAccountRoute, handlers.disconnectAttioAccount)
       .openapi(connectFathomAccountRoute, handlers.connectFathomAccount)
@@ -4557,6 +4591,7 @@ export function createV1Router(
       .openapi(connectRenderAccountRoute, handlers.connectRenderAccount)
       .openapi(connectStripeAccountRoute, handlers.connectStripeAccount)
       .openapi(disconnectStripeAccountRoute, handlers.disconnectStripeAccount)
+      .openapi(getIntegrationStatesRoute, handlers.getIntegrationStates)
       .openapi(listIntegrationAccountsRoute, handlers.listIntegrationAccounts)
       .openapi(getSlackProvisioningRoute, handlers.getSlackProvisioning)
       .openapi(startSlackProvisioningRoute, handlers.startSlackProvisioning)
@@ -5961,6 +5996,48 @@ const contractDocumentHandlers: V1RouteHandlers = {
       200,
     ),
   disconnectStripeAccount: (c) => c.json({ data: { deleted: true as const }, meta }, 200),
+  getIntegrationStates: (c) =>
+    c.json(
+      {
+        data: {
+          gmail: null,
+          google_calendar: null,
+          google_drive: null,
+          linear: null,
+          hubspot: null,
+          posthog: null,
+          jamie: null,
+          jamie_events: null,
+          convex: null,
+          convex_events: null,
+          slack: null,
+          granola: null,
+          granola_mcp: null,
+          fathom: null,
+          attio: null,
+          x_account: null,
+        },
+        meta,
+      },
+      200,
+    ),
+  getAttioAccount: (c) =>
+    c.json(
+      {
+        data: {
+          state: {
+            provider: "attio",
+            connected: false,
+            status: "not_connected",
+            integrationId: null,
+            workspaceName: null,
+            statusReason: null,
+          },
+        },
+        meta,
+      },
+      200,
+    ),
   listIntegrationAccounts: (c) => c.json({ data: [], meta }, 200),
   getSlackProvisioning: (c) =>
     c.json({ data: { configured: false, status: "not_connected", teamName: null }, meta }, 200),

@@ -4159,6 +4159,88 @@ export const ConvexEventsAccountStateEnvelopeSchema = z
   .strict()
   .openapi("ConvexEventsAccountStateEnvelope");
 
+// Account states behind the web shell's first render. Each provider loads independently and a
+// failed load is null, so one broken connection cannot hide the others.
+function googleAccountStateSchema<const TProvider extends string>(provider: TProvider) {
+  return z
+    .object({
+      provider: z.literal(provider),
+      connected: z.boolean(),
+      status: IntegrationAccountStatusSchema,
+      integrationId: IntegrationAccountIdSchema.nullable(),
+      accountEmail: z.string().nullable(),
+      accountName: z.string().nullable(),
+      scopes: z.array(z.string()),
+      capabilityModes: z.record(z.string(), z.unknown()),
+      toolModes: z.record(z.string(), z.unknown()),
+    })
+    .strict();
+}
+
+function mcpAccountStateSchema<const TProvider extends string>(provider: TProvider) {
+  return z
+    .object({
+      provider: z.literal(provider),
+      connected: z.boolean(),
+      status: IntegrationAccountStatusSchema,
+      integrationId: IntegrationAccountIdSchema.nullable(),
+      accountName: z.string().nullable(),
+      statusReason: z.string().nullable(),
+      capabilityModes: z.record(z.string(), z.unknown()),
+      toolModes: z.record(z.string(), z.unknown()),
+    })
+    .strict();
+}
+
+export const IntegrationStatesSchema = z
+  .object({
+    gmail: googleAccountStateSchema("gmail").nullable(),
+    google_calendar: googleAccountStateSchema("google_calendar").nullable(),
+    google_drive: googleAccountStateSchema("google_drive").nullable(),
+    linear: mcpAccountStateSchema("linear").nullable(),
+    hubspot: mcpAccountStateSchema("hubspot").nullable(),
+    posthog: mcpAccountStateSchema("posthog").nullable(),
+    jamie: mcpAccountStateSchema("jamie").nullable(),
+    jamie_events: JamieEventsAccountStateSchema.nullable(),
+    convex: ConvexAccountStateSchema.nullable(),
+    convex_events: ConvexEventsAccountStateSchema.nullable(),
+    slack: z
+      .object({
+        provider: z.literal("slack"),
+        connected: z.boolean(),
+        status: IntegrationAccountStatusSchema,
+        integrationId: IntegrationAccountIdSchema.nullable(),
+        accountName: z.string().nullable(),
+        teamName: z.string().nullable(),
+        statusReason: z.string().nullable(),
+      })
+      .strict()
+      .nullable(),
+    granola: GranolaAccountStateSchema.nullable(),
+    granola_mcp: mcpAccountStateSchema("granola").nullable(),
+    fathom: FathomAccountStateSchema.nullable(),
+    attio: mcpAccountStateSchema("attio").nullable(),
+    x_account: z
+      .object({
+        provider: z.literal("x_account"),
+        connected: z.boolean(),
+        status: IntegrationAccountStatusSchema,
+        integrationId: IntegrationAccountIdSchema.nullable(),
+        accountName: z.string().nullable(),
+        handle: z.string().nullable(),
+        statusReason: z.string().nullable(),
+      })
+      .strict()
+      .nullable(),
+  })
+  .strict()
+  .openapi("IntegrationStates");
+
+export const IntegrationStatesEnvelopeSchema = z
+  .object({ data: IntegrationStatesSchema, meta: ProtocolMetadataSchema })
+  .strict()
+  .openapi("IntegrationStatesEnvelope");
+
 export const StripeAccountStateSchema = z
   .object({
     provider: z.literal("stripe"),
@@ -4663,6 +4745,7 @@ export type SetRepoConfigSetupBody = z.infer<typeof SetRepoConfigSetupBodySchema
 export type IntegrationAccountStatus = z.infer<typeof IntegrationAccountStatusSchema>;
 export type PersonalIntegrationProvider = z.infer<typeof PersonalIntegrationProviderSchema>;
 export type IntegrationAccountDto = z.infer<typeof IntegrationAccountSchema>;
+export type IntegrationStatesDto = z.infer<typeof IntegrationStatesSchema>;
 export type SlackBotWorkspaceSettingsDto = z.infer<typeof SlackBotWorkspaceSettingsSchema>;
 export type CompanyGitHubInstallationDto = z.infer<typeof CompanyGitHubInstallationSchema>;
 export type CompanyGitHubPluginDto = z.infer<typeof CompanyGitHubPluginSchema>;

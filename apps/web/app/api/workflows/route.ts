@@ -1,4 +1,4 @@
-import { isValidWorkflowSlug } from "@opencompany/agent/workflows";
+import { isValidWorkflowSlug } from "@opencompany/agent/workflow-slug";
 import { createApiClient, type ErrorEnvelope } from "@opencompany/protocol";
 
 // Temporary compatibility adapter for the pre-/v1 browser URL. The first-party web client no

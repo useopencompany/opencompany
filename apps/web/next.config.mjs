@@ -109,7 +109,6 @@ const nextConfig = {
     "@opencompany/agent-runtime",
     "@opencompany/analytics",
     "@opencompany/browser-tools",
-    "@opencompany/db",
     "@opencompany/ui",
   ],
 };

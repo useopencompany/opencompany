@@ -2,7 +2,7 @@ import { AttioIntegrationSetup } from "@/components/AttioIntegrationSetup";
 import { PageContent } from "@/components/PageContent";
 import { FathomIngestionRoute } from "@/components/Routes";
 import { currentUser } from "@/lib/auth";
-import { getAttioIntegrationState } from "@/lib/integrations/attio";
+import { getAttioIngestionState } from "@/lib/integrations/integration-states";
 
 // Attio and Fathom each expose an API-key connection, separate from the
 // MCP account their plugin page connects. They hang off the plugin they belong to so the whole
@@ -31,8 +31,8 @@ export default async function PluginIngestionPage({
 }
 
 async function AttioIngestion() {
-  const { user } = await currentUser();
-  const state = await getAttioIntegrationState(user.workosUserId);
+  await currentUser();
+  const state = await getAttioIngestionState();
 
   return (
     <PageContent

@@ -1,7 +1,6 @@
 import { cpSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 
 const WEB_REQUIRED_ENV = [
-  "DATABASE_URL",
   "WORKOS_CLIENT_ID",
   "WORKOS_API_KEY",
   "WORKOS_COOKIE_PASSWORD",

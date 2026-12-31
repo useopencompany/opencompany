@@ -28,7 +28,6 @@ test("production preflight follows the deployed runtime boundaries", async () =>
   );
 
   assertIncludes(groups.web.required, [
-    "DATABASE_URL",
     "BLOB_READ_WRITE_TOKEN",
     "OPENCOMPANY_DESKTOP_AUTH_SECRET",
     "BETTER_STACK_ERRORS_DSN",
@@ -41,6 +40,7 @@ test("production preflight follows the deployed runtime boundaries", async () =>
   assertExcludes(
     [...groups.web.required, ...groups.web.optional],
     [
+      "DATABASE_URL",
       "OPENCOMPANY_AUTHKIT_DOMAIN",
       "OPENCOMPANY_STRIPE_API_KEY",
       "OPENCOMPANY_STRIPE_CHECKOUT_ENABLED",

@@ -19,6 +19,17 @@ import {
   codexChatSessions,
 } from "@opencompany/db/product-schema";
 import { and, desc, eq, isNull } from "drizzle-orm";
+import {
+  browserProfilesAvailable,
+  browserProfilesEnabled,
+  browserProfilesKilled,
+} from "./availability";
+
+export {
+  browserProfilesAvailable,
+  browserProfilesEnabled,
+  browserProfilesKilled,
+} from "./availability";
 
 // Matches the loose injection convention used by the other agent
 // application services: callers may pass either the neon-http or the pooled
@@ -80,18 +91,6 @@ export type BrowserbaseSessionSnapshot = {
   proxyBytes: number;
   userMetadata?: Record<string, unknown>;
 };
-
-export function browserProfilesEnabled() {
-  return process.env.OPENCOMPANY_BROWSER_PROFILES_ENABLED === "true";
-}
-
-export function browserProfilesKilled() {
-  return process.env.OPENCOMPANY_BROWSER_PROFILES_KILL_SWITCH === "true";
-}
-
-export function browserProfilesAvailable() {
-  return browserProfilesEnabled() && !browserProfilesKilled();
-}
 
 export async function listBrowserProfilesForUser(
   userWorkosId: string,

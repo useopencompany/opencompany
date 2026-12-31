@@ -2349,6 +2349,12 @@ export function createApiApp(input: CreateApiAppInput) {
       await input.repoConfigs.remove(actor, repositoryExternalId);
       return c.json({ data: { repositoryExternalId, deleted: true as const }, meta }, 200);
     },
+    getAttioAccount: async (c) => {
+      const actor = actorFrom(c);
+      await enforceRateLimit(rateLimiter, actor, "read", 300);
+      const state = await input.integrationAccounts.attioState(actor);
+      return c.json({ data: { state: attioStateDto(state) }, meta }, 200);
+    },
     connectAttioAccount: async (c) => {
       const actor = actorFrom(c);
       await enforceRateLimit(rateLimiter, actor, "write", 60);
@@ -2453,6 +2459,11 @@ export function createApiApp(input: CreateApiAppInput) {
       await enforceRateLimit(rateLimiter, actor, "write", 60);
       await input.integrationAccounts.disconnectStripe(actor);
       return c.json({ data: { deleted: true as const }, meta }, 200);
+    },
+    getIntegrationStates: async (c) => {
+      const actor = actorFrom(c);
+      await enforceRateLimit(rateLimiter, actor, "read", 300);
+      return c.json({ data: await input.integrationAccounts.states(actor), meta }, 200);
     },
     listIntegrationAccounts: async (c) => {
       const actor = actorFrom(c);

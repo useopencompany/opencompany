@@ -9,28 +9,9 @@ import { loadCurrentClaudeCodeAuthSettings } from "@/lib/claude-code-auth";
 import { loadCurrentCodexAuthSettings } from "@/lib/codex-auth";
 import { featureFlagsFromUser } from "@/lib/feature-flags";
 import { loadCurrentInfisicalAuthSettings } from "@/lib/infisical-auth";
-import {
-  type ClaudeCodeProviderState,
-  type CodexProviderState,
-  type InfisicalProviderState,
-  type IntegrationState,
-  integrationStateFromRows,
-} from "@/lib/integration-state";
-import { getAttioMcpIntegrationState } from "@/lib/integrations/attio-mcp";
-import { getConvexEventsIntegrationState } from "@/lib/integrations/convex-events";
-import { getConvexIntegrationState } from "@/lib/integrations/convex-mcp";
-import { getFathomIntegrationState } from "@/lib/integrations/fathom";
-import { getGoogleIntegrationState } from "@/lib/integrations/google-data";
-import { getGranolaIntegrationState } from "@/lib/integrations/granola";
-import { getGranolaMcpIntegrationState } from "@/lib/integrations/granola-mcp";
-import { getHubSpotMcpIntegrationState } from "@/lib/integrations/hubspot-mcp";
-import { getJamieEventsIntegrationState } from "@/lib/integrations/jamie-events";
-import { getJamieMcpIntegrationState } from "@/lib/integrations/jamie-mcp";
-import { getLinearIntegrationState } from "@/lib/integrations/linear-mcp";
+import { integrationStateFromRows } from "@/lib/integration-state";
+import { getIntegrationStates } from "@/lib/integrations/integration-states";
 import { getPersonalAccounts } from "@/lib/integrations/personal-accounts";
-import { getPostHogIntegrationState } from "@/lib/integrations/posthog-mcp";
-import { getSlackIntegrationState } from "@/lib/integrations/slack";
-import { getXAccountIntegrationState } from "@/lib/integrations/x-account";
 import { getWorkspaceSettingsAction } from "@/lib/workspace-actions";
 
 export async function AppShell({ children }: { children: ReactNode }) {
@@ -41,20 +22,7 @@ export async function AppShell({ children }: { children: ReactNode }) {
   const emptyIntegrations = integrationStateFromRows([]);
   const [
     recentChats,
-    googleIntegrations,
-    linear,
-    hubspot,
-    posthog,
-    jamie,
-    jamieEvents,
-    convex,
-    convexEvents,
-    slack,
-    granola,
-    granolaMcp,
-    fathom,
-    attio,
-    xAccount,
+    integrationStates,
     codex,
     claudeCode,
     infisical,
@@ -62,76 +30,7 @@ export async function AppShell({ children }: { children: ReactNode }) {
     personalAccounts,
   ] = await Promise.all([
     loadOptionalAppShellData("recent_chats", listCurrentUserRecentChats, []),
-    loadOptionalAppShellData(
-      "google_integrations",
-      () => getGoogleIntegrationState(user.workosUserId),
-      emptyIntegrations,
-    ),
-    loadOptionalAppShellData(
-      "linear_integration",
-      () => getLinearIntegrationState(user.workosUserId),
-      emptyIntegrations.linear,
-    ),
-    loadOptionalAppShellData(
-      "hubspot_mcp_integration",
-      () => getHubSpotMcpIntegrationState(user.workosUserId),
-      emptyIntegrations.hubspot,
-    ),
-    loadOptionalAppShellData(
-      "posthog_integration",
-      () => getPostHogIntegrationState(user.workosUserId),
-      emptyIntegrations.posthog,
-    ),
-    loadOptionalAppShellData(
-      "jamie_integration",
-      () => getJamieMcpIntegrationState(user.workosUserId),
-      emptyIntegrations.jamie,
-    ),
-    loadOptionalAppShellData(
-      "jamie_events_integration",
-      () => getJamieEventsIntegrationState(user.workosUserId),
-      emptyIntegrations.jamie_events,
-    ),
-    loadOptionalAppShellData(
-      "convex_integration",
-      () => getConvexIntegrationState(user.workosUserId),
-      emptyIntegrations.convex,
-    ),
-    loadOptionalAppShellData(
-      "convex_events_integration",
-      () => getConvexEventsIntegrationState(user.workosUserId),
-      emptyIntegrations.convex_events,
-    ),
-    loadOptionalAppShellData(
-      "slack_integration",
-      () => getSlackIntegrationState(user.workosUserId),
-      emptyIntegrations.slack,
-    ),
-    loadOptionalAppShellData(
-      "granola_integration",
-      () => getGranolaIntegrationState(user.workosUserId),
-      emptyIntegrations.granola,
-    ),
-    loadOptionalAppShellData(
-      "granola_mcp_integration",
-      () => getGranolaMcpIntegrationState(user.workosUserId),
-      emptyIntegrations.granola_mcp,
-    ),
-    loadOptionalAppShellData(
-      "fathom_integration",
-      () => getFathomIntegrationState(user.workosUserId),
-      emptyIntegrations.fathom,
-    ),
-    loadOptionalAppShellData(
-      "attio_mcp_integration",
-      () => getAttioMcpIntegrationState(user.workosUserId),
-      emptyIntegrations.attio,
-    ),
-    loadOptionalAppShellData(
-      "x_account_integration",
-      () => getXAccountIntegrationState(user.workosUserId),
-      emptyIntegrations.x_account,
-    ),
+    loadOptionalAppShellData("integration_states", getIntegrationStates, null),
     loadOptionalAppShellData("codex_auth", loadCurrentCodexAuthSettings, {
       status: null,
       statusReason: null,
@@ -190,22 +89,24 @@ export async function AppShell({ children }: { children: ReactNode }) {
     // empty prevents the Next.js composition root from regaining a direct Task database reader.
     tasks: [],
     recentChats,
-    integrations: buildIntegrationState({
-      googleIntegrations,
-      linear,
-      hubspot,
-      posthog,
-      jamie,
-      jamieEvents,
-      convex,
-      convexEvents,
-      slack,
-      granola,
-      granolaMcp,
-      fathom,
-      attio,
-      stripe: emptyIntegrations.stripe,
-      xAccount,
+    integrations: {
+      ...emptyIntegrations,
+      gmail: integrationStates?.gmail ?? emptyIntegrations.gmail,
+      google_calendar: integrationStates?.google_calendar ?? emptyIntegrations.google_calendar,
+      google_drive: integrationStates?.google_drive ?? emptyIntegrations.google_drive,
+      linear: integrationStates?.linear ?? emptyIntegrations.linear,
+      hubspot: integrationStates?.hubspot ?? emptyIntegrations.hubspot,
+      posthog: integrationStates?.posthog ?? emptyIntegrations.posthog,
+      jamie: integrationStates?.jamie ?? emptyIntegrations.jamie,
+      jamie_events: integrationStates?.jamie_events ?? emptyIntegrations.jamie_events,
+      convex: integrationStates?.convex ?? emptyIntegrations.convex,
+      convex_events: integrationStates?.convex_events ?? emptyIntegrations.convex_events,
+      slack: integrationStates?.slack ?? emptyIntegrations.slack,
+      granola: integrationStates?.granola ?? emptyIntegrations.granola,
+      granola_mcp: integrationStates?.granola_mcp ?? emptyIntegrations.granola_mcp,
+      fathom: integrationStates?.fathom ?? emptyIntegrations.fathom,
+      attio: integrationStates?.attio ?? emptyIntegrations.attio,
+      x_account: integrationStates?.x_account ?? emptyIntegrations.x_account,
       personalAccounts,
       codex: {
         provider: "codex",
@@ -215,7 +116,7 @@ export async function AppShell({ children }: { children: ReactNode }) {
         lastValidatedAt: codex.lastValidatedAt,
         workspaceEngine: codex.workspaceEngine,
       },
-      claudeCode: {
+      claude_code: {
         provider: "claude_code",
         connected: claudeCode.status === "connected",
         status: claudeCode.status ?? "not_connected",
@@ -231,7 +132,7 @@ export async function AppShell({ children }: { children: ReactNode }) {
         host: infisical.host,
         lastValidatedAt: infisical.lastValidatedAt,
       },
-    }),
+    },
     featureFlags,
     codexConnected: codex.status === "connected",
     claudeCodeConnected: claudeCode.status === "connected",
@@ -257,50 +158,4 @@ export async function AppShell({ children }: { children: ReactNode }) {
       </AppDataProvider>
     </ProductAnalyticsProvider>
   );
-}
-
-function buildIntegrationState(input: {
-  googleIntegrations: Pick<IntegrationState, "gmail" | "google_calendar" | "google_drive">;
-  linear: IntegrationState["linear"];
-  hubspot: IntegrationState["hubspot"];
-  posthog: IntegrationState["posthog"];
-  jamie: IntegrationState["jamie"];
-  jamieEvents: IntegrationState["jamie_events"];
-  convex: IntegrationState["convex"];
-  convexEvents: IntegrationState["convex_events"];
-  slack: IntegrationState["slack"];
-  granola: IntegrationState["granola"];
-  granolaMcp: IntegrationState["granola_mcp"];
-  fathom: IntegrationState["fathom"];
-  attio: IntegrationState["attio"];
-  stripe: IntegrationState["stripe"];
-  xAccount: IntegrationState["x_account"];
-  personalAccounts: IntegrationState["personalAccounts"];
-  codex: CodexProviderState;
-  claudeCode: ClaudeCodeProviderState;
-  infisical: InfisicalProviderState;
-}): IntegrationState {
-  return {
-    gmail: input.googleIntegrations.gmail,
-    google_calendar: input.googleIntegrations.google_calendar,
-    google_drive: input.googleIntegrations.google_drive,
-    linear: input.linear,
-    hubspot: input.hubspot,
-    posthog: input.posthog,
-    jamie: input.jamie,
-    jamie_events: input.jamieEvents,
-    convex: input.convex,
-    convex_events: input.convexEvents,
-    slack: input.slack,
-    granola: input.granola,
-    granola_mcp: input.granolaMcp,
-    fathom: input.fathom,
-    attio: input.attio,
-    stripe: input.stripe,
-    x_account: input.xAccount,
-    codex: input.codex,
-    claude_code: input.claudeCode,
-    infisical: input.infisical,
-    personalAccounts: input.personalAccounts,
-  };
 }
