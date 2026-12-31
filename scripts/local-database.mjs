@@ -75,7 +75,10 @@ function prune() {
 // Runs a command against the recorded local database, whatever the inherited env points at.
 async function exec() {
   const recorded = recordedDatabase();
-  if (!recorded) throw new Error("This worktree has no local database. Run `bun run setup`.");
+  if (!recorded)
+    throw new Error(
+      "No local database is configured for this worktree and branch. Run `bun run db:up`.",
+    );
   const { environment } = await startLocalDatabase(recorded);
   const child = spawn(args[0], args.slice(1), {
     stdio: "inherit",

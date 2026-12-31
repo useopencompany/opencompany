@@ -126,7 +126,7 @@ export function databasesFromInspect(resources) {
   return [...databases.values()].sort((a, b) => a.project.localeCompare(b.project));
 }
 
-/** The database recorded in .env.local, or null when it belongs to another worktree or sandbox. */
+/** The database recorded in .env.local, or null unless it is the one for this exact identity. */
 export function recordedDatabase({
   identity = currentIdentity(),
   databases = listLocalDatabases(),
@@ -134,7 +134,7 @@ export function recordedDatabase({
 } = {}) {
   return (
     databases.find(
-      (database) => database.project === project && database.worktreeKey === identity.worktreeKey,
+      (database) => database.project === project && database.project === identity.project,
     ) ?? null
   );
 }
@@ -205,12 +205,13 @@ export function assertOwnedResources(database, docker = runDocker) {
   }
 }
 
-/** Why a database can no longer be reached from any checkout, or null when it may be in use. */
+/** Why a database is provably abandoned, or null when it may be in use. */
 export function staleReason(
   database,
   { sandboxId = "", worktreeExists = existsSync, branchExists = gitBranchExists } = {},
 ) {
-  if (database.sandboxId !== sandboxId) return "sandbox is gone";
+  // Another sandbox's worktree and branch cannot be checked from here, so it may still be alive.
+  if (database.sandboxId !== sandboxId) return null;
   if (!database.worktree || !worktreeExists(database.worktree)) return "worktree is gone";
   if (database.branch !== DETACHED_BRANCH && !branchExists(database.worktree, database.branch)) {
     return "branch is gone";

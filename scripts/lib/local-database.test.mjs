@@ -55,11 +55,13 @@ test("API, runner, and Electric addresses are loopback and carry no hosted crede
   }
 });
 
-test("a copied env file does not grant access to another worktree's database", () => {
-  const other = localDatabaseIdentity({ ...base, worktree: "/work/b" });
+test("a recorded database is rejected for another worktree, branch, or sandbox", () => {
   const options = { databases: [database], project: database.project };
   assert.equal(recordedDatabase({ ...options, identity }), database);
-  assert.equal(recordedDatabase({ ...options, identity: other }), null);
+  for (const change of [{ worktree: "/work/b" }, { branch: "two" }, { sandboxId: "sandbox-1" }]) {
+    const other = localDatabaseIdentity({ ...base, ...change });
+    assert.equal(recordedDatabase({ ...options, identity: other }), null);
+  }
 });
 
 test("ports stay stable while running and move when another process took them", async () => {
@@ -103,7 +105,7 @@ test("inspect output groups containers and volumes by project", () => {
   );
 });
 
-test("only databases without a reachable checkout are stale", () => {
+test("only databases of this sandbox with a missing worktree or branch are stale", () => {
   const present = { worktreeExists: () => true, branchExists: () => true };
   assert.equal(staleReason(database, present), null);
   assert.equal(
@@ -111,7 +113,9 @@ test("only databases without a reachable checkout are stale", () => {
     "worktree is gone",
   );
   assert.equal(staleReason(database, { ...present, branchExists: () => false }), "branch is gone");
-  assert.equal(staleReason(database, { ...present, sandboxId: "new" }), "sandbox is gone");
+  const gone = { worktreeExists: () => false, branchExists: () => false };
+  assert.equal(staleReason(database, { ...gone, sandboxId: "new" }), null);
+  assert.equal(staleReason({ ...database, sandboxId: "other" }, gone), null);
   assert.equal(
     staleReason({ ...database, branch: "HEAD" }, { ...present, branchExists: () => false }),
     null,

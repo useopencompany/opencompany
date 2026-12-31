@@ -7,7 +7,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync } from "node:fs";
 import { exit } from "node:process";
 import { startWebLocalHttpsProxy, webHttpsDisabled, webHttpsPort } from "./lib/caddy-dev.mjs";
-import { currentIdentity, recordedDatabase, startLocalDatabase } from "./lib/local-database.mjs";
+import { recordedDatabase, startLocalDatabase } from "./lib/local-database.mjs";
 import {
   envForTunnel,
   ngrokConfigState,
@@ -104,15 +104,11 @@ dev = spawn(turboBin, ["dev", ...turboArgs], {
 
 async function startRecordedDatabase() {
   try {
-    const identity = currentIdentity();
-    const recorded = recordedDatabase({ identity });
+    const recorded = recordedDatabase();
     if (!recorded) {
-      throw new Error("This worktree has no local database yet. Run `bun run setup` first.");
-    }
-    if (recorded.branch !== identity.branch) {
-      console.warn(
-        `\nUsing the local database created for branch "${recorded.branch}". ` +
-          `Run \`bun run db:up\` for a separate one for "${identity.branch}".`,
+      throw new Error(
+        "none is configured for this worktree and branch. " +
+          "Run `bun run setup`, or `bun run db:up` if you only switched branches.",
       );
     }
     return (await startLocalDatabase(recorded)).environment;

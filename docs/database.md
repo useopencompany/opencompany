@@ -28,7 +28,7 @@ Setup writes the addresses to `.env.local`: `DATABASE_URL`, `API_DATABASE_URL`,
 `RUNNER_DATABASE_URL`, and `ELECTRIC_URL`, all on `127.0.0.1`. Electric itself reaches Postgres
 over the Compose network. `bun run dev` starts the recorded database if it is stopped, and replaces
 any hosted database or Electric values inherited from Infisical. It refuses to start with a
-database that belongs to another worktree, which happens when `.env.local` was copied.
+database that belongs to another worktree or branch, for example after `.env.local` was copied.
 
 | Command | Effect |
 | --- | --- |
@@ -37,11 +37,12 @@ database that belongs to another worktree, which happens when `.env.local` was c
 | `bun run db:logs` | Follow the Postgres and Electric logs |
 | `bun run db:reset` | Delete this branch's data, then start and migrate an empty database |
 | `bun run db:delete` | Delete this branch's containers and data |
-| `bun run db:prune` | List databases whose worktree, branch, or sandbox is gone; add `--yes` to delete them |
+| `bun run db:prune` | List databases whose worktree or branch is gone; add `--yes` to delete them |
 
-After switching or renaming a branch, run `bun run db:up` to get that branch's database. Until then,
-the worktree keeps using the previous one. Run `bun run db:prune` now and then, because removing a
-worktree does not remove its database.
+After switching or renaming a branch, run `bun run db:up` to get that branch's database;
+`bun run dev` stops with an error until you do. Run `bun run db:prune` now and then, because removing
+a worktree does not remove its database. It skips databases created under another sandbox ID, since
+their checkouts cannot be verified.
 
 The Postgres and Electric volumes form one unit, because Electric's shape log follows a replication
 slot in Postgres. The commands above always delete both; do not remove one by hand.
