@@ -199,7 +199,7 @@ const groups = {
     required: [
       // Sentry-compatible Better Stack DSN; without it runner exceptions never leave platform logs.
       "BETTER_STACK_ERRORS_DSN",
-      "DATABASE_URL",
+      "RUNNER_DATABASE_URL",
       "RUNNER_INTERNAL_TOKEN",
       // iMessage personal assistant sends from the runner (messages.dev).
       "MESSAGES_API_KEY",
@@ -269,7 +269,6 @@ const groups = {
     optional: [
       "EXA_API_KEY",
       "APIFY_API_TOKEN",
-      "RUNNER_DATABASE_URL",
       "RUNNER_DB_POOL_MAX",
       "RUNNER_WORKER_CONCURRENCY",
       "RUNNER_JOB_LEASE_TTL_MS",

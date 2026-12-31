@@ -75,6 +75,7 @@ test("production preflight follows the deployed runtime boundaries", async () =>
   ]);
 
   assertIncludes(groups.runner.required, [
+    "RUNNER_DATABASE_URL",
     "RUNNER_PUBLIC_URL",
     "BETTER_STACK_ERRORS_DSN",
     "BLOB_READ_WRITE_TOKEN",
@@ -92,6 +93,7 @@ test("production preflight follows the deployed runtime boundaries", async () =>
     "VERCEL_ORG_ID",
     "OPENCOMPANY_VERCEL_PROJECT_ID",
   ]);
+  assertExcludes(groupKeys(groups.runner), ["DATABASE_URL"]);
   assertIncludes(groups.runner.optional, [
     "BROWSERBASE_API_KEY",
     "BROWSERBASE_PROJECT_ID",
