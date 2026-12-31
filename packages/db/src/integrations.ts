@@ -43,8 +43,6 @@ type IntegrationDb = Pick<PgDatabase<PgQueryResultHKT, DbSchema>, "insert" | "se
 type IntegrationTransactionalDb = IntegrationDb & {
   transaction<T>(callback: (tx: IntegrationDb) => Promise<T>): Promise<T>;
 };
-type IntegrationBatchDb = Pick<ReturnType<typeof getDb>, "batch" | "insert" | "select" | "update">;
-type IntegrationRefreshDb = IntegrationTransactionalDb | IntegrationBatchDb;
 const INTEGRATION_CREDENTIAL_WRITE_RETURNING = {
   id: integrationCredentials.id,
   expiresAt: integrationCredentials.expiresAt,
@@ -397,17 +395,15 @@ export async function connectSlackBotIntegration(input: {
   botUserId: string;
   accessToken: string;
   scopes: string[];
-  db?: IntegrationRefreshDb;
+  db?: IntegrationTransactionalDb;
   now?: Date;
 }) {
   const db = input.db ?? getDb();
   const now = input.now ?? new Date();
   const connectionLabel = input.teamName?.trim() || "Slack";
 
-  // Neon's HTTP driver makes a batch transactional but cannot feed one
-  // statement's RETURNING values into the next query. Resolve the stable id
-  // and original connector first so the integration and encrypted credential
-  // can still be committed atomically below.
+  // The credential is encrypted against the stable id and original connector,
+  // so resolve both before committing the two rows atomically below.
   const [existing] = await db
     .select({ id: integrations.id, userWorkosId: integrations.userWorkosId })
     .from(integrations)
@@ -481,32 +477,6 @@ export async function connectSlackBotIntegration(input: {
     target: [integrationCredentials.integrationId, integrationCredentials.kind],
     set: credentialWrite.conflictSet,
   };
-
-  // neon-http cannot open an interactive transaction, but its batch API sends
-  // all queries through Neon's transactional HTTP endpoint. The canonical
-  // API's node-postgres pool has no batch API and keeps the two writes atomic
-  // through a regular interactive transaction instead.
-  if ("batch" in db) {
-    const [integrationRows, credentials] = await db.batch([
-      db
-        .insert(integrations)
-        .values(integrationValues)
-        .onConflictDoUpdate(integrationConflict)
-        .returning({ id: integrations.id }),
-      db
-        .insert(integrationCredentials)
-        .values(credentialWrite.values)
-        .onConflictDoUpdate(credentialConflict)
-        .returning(INTEGRATION_CREDENTIAL_WRITE_RETURNING),
-    ] as const);
-
-    const integration = integrationRows[0];
-    if (!integration || !credentials[0]) {
-      throw new Error("Could not persist opencompany Slack bot integration and credential.");
-    }
-
-    return { integrationId: integration.id };
-  }
 
   return db.transaction(async (tx) => {
     const [integration] = await tx
@@ -779,45 +749,12 @@ export async function refreshIntegrationCredential(
   input: IntegrationCredentialContext & {
     payload: Record<string, unknown>;
     expiresAt?: Date | null;
-    db: IntegrationRefreshDb;
+    db: IntegrationTransactionalDb;
     now?: Date;
   },
 ) {
   const now = input.now ?? new Date();
   const write = prepareIntegrationCredentialWrite(input, now);
-
-  // neon-http cannot open an interactive transaction, but its batch API sends
-  // all queries through Neon's transactional HTTP endpoint. The runner's
-  // pooled driver keeps using a regular interactive transaction below.
-  if ("batch" in input.db) {
-    const [credentials] = await input.db.batch([
-      input.db
-        .insert(integrationCredentials)
-        .values(write.values)
-        .onConflictDoUpdate({
-          target: [integrationCredentials.integrationId, integrationCredentials.kind],
-          set: write.conflictSet,
-        })
-        .returning(INTEGRATION_CREDENTIAL_WRITE_RETURNING),
-      input.db
-        .update(integrations)
-        .set({ status: "connected", statusReason: null, updatedAt: now })
-        .where(
-          and(
-            eq(integrations.userWorkosId, input.userWorkosId),
-            eq(integrations.id, input.integrationId),
-            eq(integrations.provider, input.provider),
-          ),
-        ),
-    ] as const);
-    const credential = credentials[0];
-
-    if (!credential) {
-      throw new Error("Could not refresh opencompany integration credential.");
-    }
-
-    return credential;
-  }
 
   return input.db.transaction(async (tx) => {
     const credential = await saveIntegrationCredential({ ...input, db: tx, now });
@@ -1056,8 +993,6 @@ export async function markIntegrationStatus(input: {
 export async function disconnectPersonalIntegration(input: {
   userWorkosId: string;
   integrationId: string;
-  // Structural: both the neon-http default and the API's pooled node-postgres
-  // drizzle expose a thenable execute(sql) with compatible template semantics.
   db?: { execute(query: ReturnType<typeof sql>): PromiseLike<unknown> };
 }): Promise<boolean> {
   const db = input.db ?? getDb();

@@ -21,8 +21,8 @@ import {
 import { and, desc, eq, isNull } from "drizzle-orm";
 
 // Matches the loose injection convention used by the other agent
-// application services: callers may pass either the neon-http or the pooled
-// node-postgres Drizzle instance.
+// application services: callers may pass the shared Drizzle instance or an open
+// transaction.
 type DbLike = any;
 
 const COMMON_AUTH_HOSTS = [

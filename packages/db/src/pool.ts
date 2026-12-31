@@ -4,15 +4,11 @@ import * as legacyBillingSchema from "./legacy-billing-schema";
 import * as llmBrokerSchema from "./llm-broker-schema";
 import * as productSchema from "./product-schema";
 
-const schema = { ...legacyBillingSchema, ...llmBrokerSchema, ...productSchema };
+export const schema = { ...legacyBillingSchema, ...llmBrokerSchema, ...productSchema };
 
-// Pooled driver for long-lived services (the runner). Unlike the default
-// `neon-http` client in `./client` — which issues one HTTPS request per query and
-// has no interactive transactions — this keeps a small bounded pool of persistent
-// sockets and exposes real `db.transaction(...)`. It must connect to Neon's direct
-// (non-pooled) endpoint, not the `-pooler` host, so session-level features
-// (interactive transactions, LISTEN/NOTIFY) are available. The Next.js app stays on
-// `neon-http`; do not import this from serverless route code.
+// Every runtime talks to Postgres through node-postgres pools: persistent sockets and real
+// `db.transaction(...)`. Services that hold session state across statements (LISTEN/NOTIFY,
+// session advisory locks) must connect directly, not through a transaction-mode pooler.
 
 export type PooledDb = NodePgDatabase<typeof schema>;
 export type PooledDbClient = PoolClient;
@@ -57,6 +53,12 @@ export function createPooledDb(
       : {}),
   });
 
+  // node-postgres already discards an idle client whose connection drops. Without a listener the
+  // pool's error event would instead crash the process whenever Postgres restarts.
+  pool.on("error", (error) => {
+    console.error("Idle Postgres client disconnected.", error.message);
+  });
+
   const db = drizzle(pool, { schema });
 
   return { db, pool, close: () => pool.end() };
@@ -65,8 +67,8 @@ export function createPooledDb(
 // Translate libpq `sslmode` into an explicit `pg` SSL config and drop it from the
 // connection string. Recent `pg-connection-string` deprecates inferring SSL behavior
 // from `sslmode` in the URL (it warns on every connection and is changing what
-// `require` means); configuring `ssl` directly is stable and keeps the current
-// "encrypt, don't verify" posture for Neon's `sslmode=require` URLs.
+// `require` means); configuring `ssl` directly is stable and keeps
+// libpq's "encrypt, don't verify" meaning for `sslmode=require` URLs.
 function resolveSsl(databaseUrl: string): { connectionString: string; ssl: PoolConfig["ssl"] } {
   const queryIndex = databaseUrl.indexOf("?");
   if (queryIndex === -1) {

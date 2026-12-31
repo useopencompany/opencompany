@@ -1,5 +1,5 @@
 import "./load-env";
-import { assertRunnerDbConfig, closeDb, getDbPool } from "./db";
+import { closeDb, getDbPool, initializeRunnerDb } from "./db";
 import {
   EXECUTION_EVENT_RETENTION_DAYS,
   reportPostgresQueueMaintenance,
@@ -20,7 +20,7 @@ if (!process.argv.includes(EXECUTE_FLAG)) {
   process.exitCode = 2;
 } else {
   try {
-    assertRunnerDbConfig();
+    initializeRunnerDb();
     const result = await runPostgresQueueMaintenance({ pool: getDbPool() });
     if (!result.acquired) {
       console.info("Postgres queue maintenance skipped: another invocation holds the lock.");

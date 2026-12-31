@@ -1,6 +1,6 @@
-import { drizzle } from "drizzle-orm/neon-http";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadCodexAuthStatus, rotateCodexCredential } from "./codex-auth";
+import { createQueryDb } from "./test-query-db";
 
 describe("rotateCodexCredential", () => {
   afterEach(() => {
@@ -14,7 +14,7 @@ describe("rotateCodexCredential", () => {
     const query = vi.fn(async (_statement: string, _params: unknown[]) => ({
       rows: [["user_123"]],
     }));
-    const db = drizzle(query as never);
+    const db = createQueryDb(query);
 
     await expect(
       rotateCodexCredential({
@@ -37,7 +37,7 @@ describe("rotateCodexCredential", () => {
   it("does not rotate when another runner already saved a newer credential", async () => {
     vi.stubEnv("INTEGRATION_CREDENTIAL_ENCRYPTION_KEY", Buffer.alloc(32, 7).toString("base64"));
     const query = vi.fn(async (_statement: string, _params: unknown[]) => ({ rows: [] }));
-    const db = drizzle(query as never);
+    const db = createQueryDb(query);
 
     await expect(
       rotateCodexCredential({

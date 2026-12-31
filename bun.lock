@@ -5,7 +5,6 @@
     "": {
       "name": "cursor-clone",
       "dependencies": {
-        "@neondatabase/serverless": "^1.2.1",
         "@opencompany/db": "workspace:*",
         "@opencompany/wiki": "workspace:*",
         "@workos-inc/node": "^10.13.0",
@@ -494,7 +493,6 @@
       "name": "@opencompany/db",
       "version": "0.2.0",
       "dependencies": {
-        "@neondatabase/serverless": "^1.2.1",
         "@opencompany/agent-runtime": "workspace:*",
         "@opencompany/core": "workspace:*",
         "@opencompany/crypto": "workspace:*",
@@ -1476,8 +1474,6 @@
     "@neon/realtime": ["@neon/realtime@0.2.2", "", { "dependencies": { "base64-js": "^1.5.1", "postgres-array": "^3.0.4" }, "peerDependencies": { "ws": "^8.21.2" }, "optionalPeers": ["ws"] }, "sha512-aKVWSpckuS3WZPrkYZEOUK1N85+dDZvq7oxsIrYGTcVfQSlFKcKAybUHCadAyz0Y/LI3YyKZFhUPf1l3kNsN+g=="],
 
     "@neon/sdk": ["@neon/sdk@7.16.0", "", {}, "sha512-7qn5BNyNpXGwZiEWR5hElvv1z5lyoKKCcHWKVUu3TY83GYdUshSPa39Aodzio5tGo1bVC0uCS3bApXiZusR2cQ=="],
-
-    "@neondatabase/serverless": ["@neondatabase/serverless@1.2.1", "", {}, "sha512-PI2JjuyEFE7oZDTkV/s6WP4KEceCwnjQHClfunhysuIATtvcVTBLdA4UgHTnJo7C0mkK+OZ6U7SV1NDnYa0HgA=="],
 
     "@next/env": ["@next/env@16.4.6", "", {}, "sha512-SunBjJ6t+oBtecS3dTjdVuMhUogP5wD/vrGL5EVuQYM1iS4O5ilL51HkiJ3sPjMzRHiCChvr4dbaSJbR7F3lxA=="],
 

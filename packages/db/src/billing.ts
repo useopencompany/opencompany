@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
-import { NeonHttpDatabase } from "drizzle-orm/neon-http";
 import { getDb } from "./client";
 import { stringifyPostgresJson } from "./postgres-json";
 import {
@@ -45,16 +44,6 @@ import {
   PRO_STRIPE_PRODUCT_KEY,
 } from "./billing-constants";
 import { getCreditPoolsUsdMicros, grantMonthlyIncludedUsage, USD_MICROS_PER_CENT } from "./credits";
-
-// The default web-app client (`./client`) is neon-http, which has no interactive
-// transactions (one HTTPS request per query) and throws on db.transaction().
-// Run the mutation steps sequentially there; pooled callers (the runner) keep a
-// real transaction.
-function runAtomically<T>(db: DbLike, fn: (tx: DbLike) => Promise<T>): Promise<T> {
-  if (db instanceof NeonHttpDatabase) return fn(db);
-  if (typeof db.transaction !== "function") return fn(db);
-  return db.transaction(fn);
-}
 
 // Every workspace receives a monthly included allowance, so credit enforcement
 // is part of the billing contract rather than a rollout flag. Keep this helper
@@ -380,7 +369,7 @@ export async function reserveWorkspaceIngestion(input: {
       created: false as const,
     };
   };
-  return input.db ? run(db) : runAtomically(db, run);
+  return input.db ? run(db) : db.transaction(run);
 }
 
 // Drain the paused FIFO backlog while the balance admits it (with enforcement
@@ -393,7 +382,7 @@ export async function releasePendingForWorkspace(
   now: Date = new Date(),
   db: DbLike = getDb(),
 ) {
-  return runAtomically(db, async (tx: DbLike) => {
+  return db.transaction(async (tx: DbLike) => {
     await lockWorkspace(workspaceId, tx);
     const pending = await tx
       .select()
@@ -666,7 +655,7 @@ export async function applyStripeSubscriptionProjection(
   options: { db?: DbLike } = {},
 ) {
   const db = options.db ?? getDb();
-  return runAtomically(db, async (tx: DbLike) => {
+  return db.transaction(async (tx: DbLike) => {
     const [recorded] = await tx
       .insert(stripeWebhookEvents)
       .values({
@@ -763,7 +752,7 @@ export async function applyStripeInvoicePaymentState(
   options: { db?: DbLike } = {},
 ) {
   const db = options.db ?? getDb();
-  return runAtomically(db, async (tx: DbLike) => {
+  return db.transaction(async (tx: DbLike) => {
     const [recorded] = await tx
       .insert(stripeWebhookEvents)
       .values({

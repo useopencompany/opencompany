@@ -49,7 +49,7 @@ contracts include:
   runner relay token/URL, cron relay secret, opencompany PostHog, the cached-client Blob adapter, and the
   temporary database suspect documented above; onboarding email settings remain optional. Web does
   not require Electric, model, billing, or provider-ingress credentials.
-- API: direct database, the primary WorkOS browser application, the dedicated
+- API: direct database (`API_DATABASE_URL`), the primary WorkOS browser application, the dedicated
   `WORKOS_MOBILE_CLIENT_ID` AuthKit session-bearer application, Connect OAuth issuer/audience, and
   shared cookie domain, the credentialed browser
   origin allowlist, billing/Stripe, managed capabilities and cron reconciliation, Vercel AI Gateway
@@ -61,7 +61,7 @@ contracts include:
   values in `apps/api/config/deploy.yml`. `DATABASE_URL` must not use Neon's pooled hostname. Keep
   the stream ID and disk contents paired; changing either requires the recovery procedure in
   [Electric read models](./electric-sync.md).
-- Runner: database, internal/stream tokens, `OPENCOMPANY_API_ORIGIN` and `API_INTERNAL_TOKEN` for
+- Runner: direct database (`RUNNER_DATABASE_URL`), internal/stream tokens, `OPENCOMPANY_API_ORIGIN` and `API_INTERNAL_TOKEN` for
   the internal wiki command endpoint (agent wiki writes cross the canonical API, never the wiki
   database directly), opencompany origin, allowed origins, integration encryption, an explicitly
   enabled task-worker gate, the stable `RUNNER_SANDBOX_NAMESPACE` that scopes managed E2B cleanup,

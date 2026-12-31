@@ -6,10 +6,6 @@ import { and, eq, isNull } from "drizzle-orm";
 
 export { WORKFLOW_MEMORY_MAX_CHARACTERS };
 
-// The runner holds a node-postgres pool while the web/API side uses the Neon HTTP client; both
-// satisfy the queries below.
-type Db = ReturnType<typeof getDb> | PooledDb;
-
 export const READ_WORKFLOW_MEMORY_TOOL_NAME = "read_workflow_memory";
 export const UPDATE_WORKFLOW_MEMORY_TOOL_NAME = "update_workflow_memory";
 
@@ -37,7 +33,7 @@ export const UPDATE_WORKFLOW_MEMORY_TOOL_DESCRIPTION = `Replace this workflow's 
 // The run identifies its workflow by workspace-scoped slug, the same handle the harness spec
 // carries, so memory follows the live workflow rather than a definition version captured at
 // scheduling time.
-type WorkflowRef = { workspaceId: string; workflowSlug: string; db?: Db };
+type WorkflowRef = { workspaceId: string; workflowSlug: string; db?: PooledDb };
 
 export async function readWorkflowMemory(input: WorkflowRef): Promise<WorkflowMemoryState | null> {
   const db = input.db ?? getDb();

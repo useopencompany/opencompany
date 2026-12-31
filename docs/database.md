@@ -21,8 +21,10 @@ Feature query helpers live in `packages/db/src/*`; import their narrow package e
 ## Local branches
 
 `bun run setup` creates or reuses a branch derived from the configured Neon parent and writes its
-pooled connection to `.env.local`. The runner derives a direct endpoint or uses
-`RUNNER_DATABASE_URL` for its node-postgres pool. Run `bun run db:branch:create` to refresh the
+pooled connection to `.env.local`. The API and runner each keep one
+node-postgres pool, which also serves shared packages through `getDb()`. Both need a direct
+connection: `API_DATABASE_URL` and `RUNNER_DATABASE_URL` are required in production and fall back to
+`DATABASE_URL` locally. Run `bun run db:branch:create` to refresh the
 current branch and `bun run db:branch:delete` only after verifying the exact target.
 
 ## Migrations

@@ -172,9 +172,8 @@ export function createRemoteMcpIntegration<const TProvider extends IntegrationPr
     return personal;
   }
 
-  // The web settings surface and runner workers keep resolving the shared
-  // neon-http client through getDb(); the canonical API ingress injects its
-  // node-postgres pooled db into start/complete instead.
+  // The web settings surface and runner workers resolve the process-wide pool
+  // through getDb(); the canonical API ingress injects its db explicitly.
   async function start(input: { userWorkosId: string; returnTo: string; db?: DbLike }) {
     const integration = await upsertIntegration({
       userWorkosId: input.userWorkosId,
