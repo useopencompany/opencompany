@@ -5,6 +5,7 @@
 
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
+import { LOCAL_DATABASE_ENV_KEYS } from "./lib/local-database.mjs";
 
 const env = readFlag("--env") ?? "dev";
 const outputFile = readFlag("--output-file") ?? ".env.local";
@@ -15,8 +16,7 @@ if (paths.length === 0) {
 
 const preserveLocalKeys = new Set([
   "OPENCOMPANY_DESKTOP_AUTH_SECRET",
-  "DATABASE_URL",
-  "NEON_BRANCH",
+  ...LOCAL_DATABASE_ENV_KEYS,
   "OPENCOMPANY_LOCAL_ONBOARDING_BYPASS_EMAILS",
   "OPENCOMPANY_PORT",
   "OPENCOMPANY_HTTPS_PORT",

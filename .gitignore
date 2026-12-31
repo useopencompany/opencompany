@@ -3,7 +3,6 @@ node_modules
 .next
 out
 .DS_Store
-.neon
 *.log
 *.tsbuildinfo
 packages/protocol/dist/

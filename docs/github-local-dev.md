@@ -22,6 +22,6 @@ installation or user credentials for the authorized coding operation; the browse
 the App private key or webhook secret.
 
 Run `bun run dev:web`, open the web app through the public origin, sign in, connect GitHub from settings,
-and exercise the repository action or coding workspace under test. For parallel worktrees, keep
-Neon branches isolated and use distinct static tunnel domains/GitHub Apps when flows must run at the
+and exercise the repository action or coding workspace under test. Parallel worktrees
+already have separate databases; use distinct static tunnel domains/GitHub Apps when flows must run at the
 same time.

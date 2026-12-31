@@ -16,7 +16,6 @@ export function resolveWebDevPorts({ env = process.env } = {}) {
       app: conductorBase,
       runner: offsetPort(conductorBase, 1, "runner"),
       https: offsetPort(conductorBase, 2, "web HTTPS"),
-      electric: offsetPort(conductorBase, 3, "Electric"),
       api: offsetPort(conductorBase, 4, "API"),
       isolated: true,
     };
@@ -69,7 +68,6 @@ export function isolatedWebDevEnvironment(ports, { httpsDisabled = false } = {})
     PORT: ports.runner,
     RUNNER_INTERNAL_URL: runnerOrigin,
     RUNNER_PUBLIC_URL: runnerOrigin,
-    ELECTRIC_URL: `http://localhost:${ports.electric}`,
   };
 }
 

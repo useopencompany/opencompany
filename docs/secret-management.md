@@ -7,9 +7,9 @@ secrets, paste them into logs, or copy production values into tracked files.
 
 Authenticate the Infisical CLI against opencompany's self-hosted instance with
 `infisical login --domain https://infisical.opencompany.cloud`, then run `bun run setup`. The setup script pulls `dev` `/web` and
-`/runner`, writes only gitignored local env files, generates branch-local values, and creates a
-branch-isolated Neon database. `bun run env:pull` refreshes shared values without replacing the
-branch database. `bun run setup -- --check` reports missing requirements without writing.
+`/runner`, writes only gitignored local env files, generates local values, and starts an
+isolated Postgres in Docker. `bun run env:pull` refreshes shared values without changing the local
+database addresses. `bun run setup -- --check` reports missing requirements without writing.
 
 The tracked `.infisical.json` contains only opencompany's non-secret project selector. Authentication
 and project authorization remain in the Infisical CLI's local credential store; never commit tokens

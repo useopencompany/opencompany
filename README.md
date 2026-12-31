@@ -7,7 +7,7 @@ connected integrations, Wiki knowledge, and cloud coding sessions.
 
 The monorepo uses Bun and Turborepo. `web` is the Next.js App Router presentation client deployed
 on Vercel, `api` is the Hono product API, and `runner` is the Fastify durable execution service.
-Both run on a Hetzner server deployed with Kamal. Data lives in branch-isolated Neon Postgres and is
+Both run on a Hetzner server deployed with Kamal. Data lives in Postgres and is
 accessed through Drizzle by the API and runner. WorkOS provides authentication, Electric provides
 authorized live read models, and Vercel AI Gateway fronts model providers.
 
@@ -19,8 +19,8 @@ bun run setup
 bun run dev:web
 ```
 
-`bun run setup` pulls development values from Infisical, creates or reuses a Neon branch tied to
-the current Git branch, runs migrations, and writes local app env files. `bun run dev` and
+`bun run setup` pulls development values from Infisical, starts Postgres and Electric in Docker for
+the current worktree and branch, runs migrations, and writes local app env files. `bun run dev` and
 `bun run dev:web` both start the opencompany web app, canonical API, runner, Stripe CLI webhook
 forwarding, Electric, and the local HTTPS/tunnel support needed by integrations.
 
@@ -47,7 +47,7 @@ See [Getting started](./docs/getting-started.md) for prerequisites and troublesh
 - `packages/db` — opencompany schema plus isolated billing and LLM-broker compatibility schemas.
 - `packages/agent`, `packages/telemetry`, `packages/wiki` — opencompany agent, telemetry, and wiki support.
 - `drizzle` — immutable migration history.
-- `scripts` — local setup, Neon branching, release, and operational checks.
+- `scripts` — local setup, local databases, release, and operational checks.
 
 ## Quality gates
 

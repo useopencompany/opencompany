@@ -130,8 +130,8 @@ permissions, project restrictions, durable receipts, routing, suppression, and t
 PGlite serializes transactions on one connection, so these tests do not establish distributed
 Postgres race behavior. Test against a branch-isolated Postgres database before launch.
 
-Browser verification uses `bun run setup` with a branch-isolated Neon database, Docker for
-Electric, and the running product. Capture connection, conditions, template, and delivery
+Browser verification uses `bun run setup`, which runs an isolated Postgres and Electric in Docker,
+and the running product. Capture connection, conditions, template, and delivery
 states. See the [2026-10-07 test record](./pr-assets/sentry-integration/verification.md) for live
 Sentry evidence, fixes, and remaining verification gaps.
 
