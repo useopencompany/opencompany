@@ -51,7 +51,6 @@ test("Conductor allocation provides isolated ports for every web-stack service",
     api: "55014",
     runner: "55011",
     https: "55012",
-    electric: "55013",
     isolated: true,
   });
   assert.deepEqual(isolatedWebDevEnvironment(ports), {
@@ -64,7 +63,6 @@ test("Conductor allocation provides isolated ports for every web-stack service",
     PORT: "55011",
     RUNNER_INTERNAL_URL: "http://localhost:55011",
     RUNNER_PUBLIC_URL: "http://localhost:55011",
-    ELECTRIC_URL: "http://localhost:55013",
   });
 });
 
@@ -99,7 +97,6 @@ test("Conductor falls back to its isolated range when a conventional port is bus
     api: "55014",
     runner: "55011",
     https: "55012",
-    electric: "55013",
     isolated: true,
   });
 });

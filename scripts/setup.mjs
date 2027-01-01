@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { chmodSync, copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync } from "node:fs";
 import { argv, exit, versions } from "node:process";
 import {
   caddyState,
@@ -15,15 +15,16 @@ import {
   isValidDesktopAuthSecret,
   resolveLocalDesktopAuthSecret,
 } from "./lib/desktop-auth-env.mjs";
-import {
-  directDatabaseUrl,
-  dockerRunArgs,
-  ELECTRIC_CONTAINER,
-  ELECTRIC_HEALTH_URL,
-  ELECTRIC_IMAGE,
-  ELECTRIC_LOCAL_URL,
-} from "./lib/electric-dev.mjs";
+import { parseEnv, removeEnvKeys, writeEnvValues } from "./lib/env-file.mjs";
 import { environmentFileMigrationPlan, migrateEnvironmentFile } from "./lib/env-name-migration.mjs";
+import {
+  assertNoDatabaseOverrides,
+  currentIdentity,
+  LOCAL_DATABASE_ENV_KEYS,
+  listLocalDatabases,
+  migrateLocalDatabase,
+  startLocalDatabase,
+} from "./lib/local-database.mjs";
 import {
   errorReportingEnvRemovalPlan,
   intentionalErrorReportingEnv,
@@ -59,8 +60,6 @@ try {
 await import("./load-env.mjs");
 restoreIntentionalErrorReportingEnv(process.env, intentionalErrorReportingValues);
 
-const SHARED_DATABASE_MODE =
-  argv.includes("--shared-db") || process.env.OPENCOMPANY_SHARED_DATABASE === "1";
 // .nvmrc pins this project to Node 22.
 const MIN_NODE = [20, 20, 0];
 const WORKOS_ENV_KEYS = [
@@ -103,7 +102,6 @@ const RUNNER_ENV_KEYS = [
   "RUNNER_INTERNAL_TOKEN",
   "RUNNER_STREAM_TOKEN_SECRET",
   "RUNNER_ALLOWED_ORIGINS",
-  "RUNNER_DATABASE_URL",
   "RUNNER_DB_POOL_MAX",
   "RUNNER_WORKER_CONCURRENCY",
   "RUNNER_JOB_LEASE_TTL_MS",
@@ -199,11 +197,6 @@ const AGENT_DEV_USER_ENV_KEYS = ["OPENCOMPANY_AGENT_USER_EMAIL", "OPENCOMPANY_AG
 const OPTIONAL_SHARED_DEV_ENV_KEYS = [
   // Signs GitHub App webhooks for the company GitHub plugin; events stay off without it.
   "GITHUB_USER_APP_WEBHOOK_SECRET",
-  "NEON_PARENT_BRANCH",
-  "NEON_API_KEY",
-  "NEON_DATABASE_NAME",
-  "NEON_ROLE_NAME",
-  "NEON_BRANCH_NAME",
   "WORKOS_REDIRECT_URI",
   "NEXT_PUBLIC_POSTHOG_TOKEN",
   "NEXT_PUBLIC_POSTHOG_HOST",
@@ -229,7 +222,18 @@ const SHARED_DEV_ENV_KEYS = [
   ...INTEGRATION_CREDENTIAL_ENV_KEYS,
   ...GOOGLE_INTEGRATION_ENV_KEYS,
 ];
-const NEON_ENV_KEYS = ["NEON_PROJECT_ID"];
+// Written by earlier versions of setup, which created a hosted database branch per Git branch.
+const RETIRED_ENV_KEYS = [
+  "OPENCOMPANY_SHARED_DATABASE",
+  "NEON_PROJECT_ID",
+  "NEON_API_KEY",
+  "NEON_PARENT_BRANCH",
+  "NEON_BRANCH",
+  "NEON_BRANCH_NAME",
+  "NEON_BRANCH_TTL_HOURS",
+  "NEON_DATABASE_NAME",
+  "NEON_ROLE_NAME",
+];
 const INFISICAL_DEV_ENV = "dev";
 const INFISICAL_DEV_PATHS = ["/web", "/runner"];
 const LOCAL_API_ORIGIN = "http://localhost:3001";
@@ -239,8 +243,7 @@ const LOCAL_WEB_WORKOS_REDIRECT_URI = `${LOCAL_WEB_APP_URL}/auth/callback`;
 const WEB_ENV_PATH = "apps/web/.env.local";
 const LOCAL_ONLY_ENV_KEYS = new Set([
   DESKTOP_AUTH_SECRET_ENV,
-  "DATABASE_URL",
-  "NEON_BRANCH",
+  ...LOCAL_DATABASE_ENV_KEYS,
   "API_BROWSER_ORIGINS",
   "OPENCOMPANY_API_ORIGIN",
   "NEXT_PUBLIC_OPENCOMPANY_API_ORIGIN",
@@ -267,7 +270,6 @@ const WEB_LOCAL_ENV_KEYS = [
   DESKTOP_AUTH_SECRET_ENV,
   "OPENCOMPANY_PORT",
   "OPENCOMPANY_HTTPS_PORT",
-  "DATABASE_URL",
   "WORKOS_CLIENT_ID",
   "WORKOS_API_KEY",
   "WORKOS_COOKIE_PASSWORD",
@@ -364,51 +366,11 @@ function runCapture(cmd, args, opts = {}) {
   });
 }
 
-function parseEnv(path) {
-  if (!existsSync(path)) return {};
-  const out = {};
-  for (const line of readFileSync(path, "utf8").split("\n")) {
-    const match = line.match(/^([A-Z0-9_]+)=(.*)$/);
-    if (!match) continue;
-    let value = match[2];
-    if (value.startsWith('"') && value.endsWith('"')) {
-      value = value.slice(1, -1);
-    }
-    out[match[1]] = value;
-  }
-  return out;
-}
-
 function readEffectiveLocalEnv() {
   return {
     ...parseEnv(".env.local"),
     ...parseEnv(PERSONAL_ENV_PATH),
   };
-}
-
-function formatEnvValue(value) {
-  if (/^[A-Za-z0-9_./:@-]+$/.test(value)) return value;
-  return JSON.stringify(value);
-}
-
-function writeEnvValues(path, values) {
-  const lines = existsSync(path) ? readFileSync(path, "utf8").split("\n") : [];
-  const seen = new Set();
-  const next = lines.map((line) => {
-    const match = line.match(/^([A-Z0-9_]+)=/);
-    if (!match || !(match[1] in values)) return line;
-    seen.add(match[1]);
-    return `${match[1]}=${formatEnvValue(values[match[1]])}`;
-  });
-
-  for (const [key, value] of Object.entries(values)) {
-    if (!seen.has(key)) next.push(`${key}=${formatEnvValue(value)}`);
-  }
-
-  writeFileSync(
-    path,
-    `${next.filter((line, index) => line !== "" || index < next.length - 1).join("\n")}\n`,
-  );
 }
 
 function planLocalEnvironmentMigrations() {
@@ -448,7 +410,6 @@ function inspectState() {
   const billingMissing = BILLING_LOCAL_ENV_KEYS.filter((key) => isPlaceholder(env[key]));
 
   return {
-    databaseMode: SHARED_DATABASE_MODE ? "shared" : "branch",
     envFile: existsSync(".env.local") ? "exists" : "missing",
     personalEnvFile: existsSync(PERSONAL_ENV_PATH) ? "exists" : "missing",
     nodeModules: existsSync("node_modules") ? "installed" : "missing",
@@ -461,9 +422,6 @@ function inspectState() {
         : "invalid",
     runner: runnerMissing.length === 0 ? "ready" : "placeholder",
     runnerMissingKeys: runnerMissing,
-    databaseUrl: isPlaceholder(env.DATABASE_URL) ? "placeholder" : "set",
-    neonProject: isPlaceholder(env.NEON_PROJECT_ID) ? "placeholder" : "set",
-    neonBranch: isPlaceholder(env.NEON_BRANCH) ? "placeholder" : "set",
     stripeWebhookSecret: isPlaceholder(env.OPENCOMPANY_STRIPE_WEBHOOK_SECRET)
       ? "placeholder"
       : "set",
@@ -723,6 +681,8 @@ async function ensureWebEnvFile() {
   }
 
   writeEnvValues(WEB_ENV_PATH, values);
+  // The web app has no database access; earlier versions of setup copied the URL here.
+  removeEnvKeys(WEB_ENV_PATH, ["DATABASE_URL"]);
   chmodSync(WEB_ENV_PATH, 0o600);
   ok(`Updated ${WEB_ENV_PATH} with web-local auth/proxy/compatibility/observability env`);
 }
@@ -738,10 +698,7 @@ function canPullSharedDevEnvFromInfisical() {
   return result.status === 0;
 }
 
-function pullSharedDevEnvFromInfisical({
-  requireDatabaseUrl = false,
-  requireNeonProject = false,
-} = {}) {
+function pullSharedDevEnvFromInfisical() {
   const pulled = {};
 
   for (const path of INFISICAL_DEV_PATHS) {
@@ -760,21 +717,11 @@ function pullSharedDevEnvFromInfisical({
 
     for (const secret of JSON.parse(result.stdout || "[]")) {
       if (!secret?.key) continue;
-      if (
-        LOCAL_ONLY_ENV_KEYS.has(secret.key) &&
-        !(secret.key === "DATABASE_URL" && requireDatabaseUrl)
-      ) {
-        continue;
-      }
+      if (LOCAL_ONLY_ENV_KEYS.has(secret.key)) continue;
       pulled[secret.key] = secret.value;
     }
   }
-  const requiredKeys = [
-    ...SHARED_DEV_ENV_KEYS,
-    ...LOCAL_RUNNER_REQUIRED_ENV_KEYS,
-    ...(requireNeonProject ? NEON_ENV_KEYS : []),
-    ...(requireDatabaseUrl ? ["DATABASE_URL"] : []),
-  ];
+  const requiredKeys = [...SHARED_DEV_ENV_KEYS, ...LOCAL_RUNNER_REQUIRED_ENV_KEYS];
   const missing = requiredKeys.filter((key) => isPlaceholder(pulled[key]));
   if (missing.length > 0) {
     throw new Error(
@@ -820,9 +767,9 @@ function pullBillingDevEnvFromInfisical() {
   return Object.keys(values);
 }
 
-function pullSharedDevEnv(options = {}) {
+function pullSharedDevEnv() {
   if (canPullSharedDevEnvFromInfisical()) {
-    pullSharedDevEnvFromInfisical(options);
+    pullSharedDevEnvFromInfisical();
     return "Infisical";
   }
 
@@ -846,9 +793,7 @@ async function ensureWorkOS(state) {
   }
 
   warn("WorkOS env vars in .env.local are still placeholders. Pulling from Infisical.");
-  const source = pullSharedDevEnv({
-    requireNeonProject: !SHARED_DATABASE_MODE && state.neonProject !== "set",
-  });
+  const source = pullSharedDevEnv();
 
   const after = inspectState();
   if (after.workos !== "ready") {
@@ -858,27 +803,6 @@ async function ensureWorkOS(state) {
     );
   }
   ok(`WorkOS configured from ${source}`);
-}
-
-async function ensureNeonProject(state) {
-  if (SHARED_DATABASE_MODE) return;
-
-  step("Neon project");
-  if (state.neonProject === "set") {
-    ok("NEON_PROJECT_ID is set");
-    return;
-  }
-
-  warn(
-    `NEON_PROJECT_ID is missing from .env.local and ${PERSONAL_ENV_PATH}. Pulling from Infisical.`,
-  );
-  const source = pullSharedDevEnv({ requireNeonProject: true });
-
-  const after = inspectState();
-  if (after.neonProject !== "set") {
-    throw new Error(`${source} env pull finished but NEON_PROJECT_ID is still missing.`);
-  }
-  ok(`Neon project configured from ${source}`);
 }
 
 async function ensureLocalRunnerEnv(state) {
@@ -893,9 +817,7 @@ async function ensureLocalRunnerEnv(state) {
       ", ",
     )}). Pulling from Infisical.`,
   );
-  const source = pullSharedDevEnv({
-    requireNeonProject: !SHARED_DATABASE_MODE && state.neonProject !== "set",
-  });
+  const source = pullSharedDevEnv();
 
   const after = inspectState();
   if (after.runner !== "ready") {
@@ -906,23 +828,6 @@ async function ensureLocalRunnerEnv(state) {
     );
   }
   ok(`Runner credentials configured from ${source}`);
-}
-
-async function ensureSharedDatabaseUrl(state) {
-  step("Shared database URL");
-  if (state.databaseUrl === "set") {
-    ok("DATABASE_URL is set");
-    return;
-  }
-
-  warn(`DATABASE_URL is missing from .env.local and ${PERSONAL_ENV_PATH}. Pulling from Infisical.`);
-  const source = pullSharedDevEnv({ requireDatabaseUrl: true });
-
-  const after = inspectState();
-  if (after.databaseUrl !== "set") {
-    throw new Error(`${source} env pull finished but DATABASE_URL is still missing.`);
-  }
-  ok(`DATABASE_URL configured from ${source}`);
 }
 
 async function ensureStripe(state) {
@@ -1012,147 +917,71 @@ async function ensureStripe(state) {
   }
 }
 
-async function ensureBranchDatabase() {
-  step("Neon branch database");
-  if (process.env.E2B_SANDBOX_ID?.trim()) {
-    run("bun", ["run", "db:cloud-base:refresh"]);
-  }
-  run("bun", ["run", "db:branch:create"]);
+async function ensureLocalDatabase() {
+  step("Local Postgres and Electric");
+  const database = await startLocalDatabase();
+  ok(`Postgres is ready at 127.0.0.1:${database.postgresPort} (${database.project})`);
+  ok(`Electric is ready at ${database.environment.ELECTRIC_URL}`);
 
-  const after = inspectState();
-  if (after.databaseUrl !== "set" || after.neonBranch !== "set") {
-    throw new Error(
-      "Neon branch creation finished but DATABASE_URL or NEON_BRANCH is still missing.",
-    );
-  }
-  ok("DATABASE_URL points at the Neon branch for this worktree");
+  const retired = removeEnvKeys(".env.local", RETIRED_ENV_KEYS);
+  if (retired.length > 0) ok(`Removed retired env values: ${retired.join(", ")}`);
+
+  // `setup --dev` starts the stack in this process's environment, loaded before the database.
+  Object.assign(process.env, database.environment);
+  return database;
 }
 
-async function runMigrations() {
+async function runMigrations(database) {
   step("Run migrations");
-  const databaseUrl = readEffectiveLocalEnv().DATABASE_URL;
-  if (isPlaceholder(databaseUrl)) {
-    throw new Error("DATABASE_URL is missing after Neon branch setup.");
-  }
-  run("bun", ["run", "db:migrate"], {
-    env: { ...process.env, DATABASE_URL: databaseUrl },
-  });
-  run("node", ["scripts/activate-personal-skills.mjs", "--local"], {
-    env: { ...process.env, DATABASE_URL: databaseUrl },
-  });
+  migrateLocalDatabase(database.environment);
 }
 
-// Like run(), but returns the exit code instead of throwing so a failed Docker
-// step degrades to a warning rather than aborting the whole setup.
-function runAllowFail(cmd, args, opts = {}) {
-  const result = spawnSync(cmd, args, { stdio: "inherit", timeout: 180_000, ...opts });
-  return result.status ?? 1;
-}
-
-// "missing" = no Docker CLI; "stopped" = CLI present but engine not running;
+// "missing" = no Docker CLI or Compose plugin; "stopped" = CLI present but engine not running;
 // "ready" = engine responds. OrbStack and Docker Desktop both expose `docker`.
 function dockerState() {
   const probe = runCapture("docker", ["version", "--format", "{{.Server.Version}}"]);
   if (probe.error?.code === "ENOENT") return "missing";
+  if (runCapture("docker", ["compose", "version"]).status !== 0) return "missing";
   return probe.status === 0 ? "ready" : "stopped";
 }
 
-// A container runtime is a hard requirement for local dev: the agents/sessions
-// UI reads through a local Electric container, so without it the app's lists
-// 503. Fail fast with actionable instructions rather than limping on.
+// A container runtime is a hard requirement for local dev: Postgres and Electric both run in
+// it. Fail fast with actionable instructions rather than limping on.
 function assertDocker() {
   const state = dockerState();
   if (state === "ready") return;
 
   const reason =
     state === "stopped"
-      ? "Docker is installed but its engine isn't running."
-      : "No container runtime found.";
+      ? "Docker is installed but its engine isn't reachable."
+      : "Docker with the Compose plugin was not found.";
+  const startCommand =
+    process.platform === "darwin"
+      ? "    \x1b[1mopen -a OrbStack\x1b[0m   # or launch Docker Desktop"
+      : "    \x1b[1msudo service docker start\x1b[0m";
+  const installCommand =
+    process.platform === "darwin"
+      ? "    \x1b[1mbrew install orbstack\x1b[0m   # Docker Desktop also works"
+      : "    https://docs.docker.com/engine/install/";
   const action =
     state === "stopped"
-      ? "  Start the engine, then re-run \x1b[1mbun run setup\x1b[0m:\n\n" +
-        "    \x1b[1mopen -a OrbStack\x1b[0m   # or launch Docker Desktop"
-      : "  Install \x1b[1mOrbStack\x1b[0m (lightweight on macOS), start it, then re-run \x1b[1mbun run setup\x1b[0m:\n\n" +
-        "    \x1b[1mbrew install orbstack\x1b[0m   # or download from https://orbstack.dev\n" +
-        "    \x1b[1mopen -a OrbStack\x1b[0m        # start the engine — required, or Docker won't respond\n\n" +
-        "  (Docker Desktop also works.)";
+      ? `  Start the engine, then re-run \x1b[1mbun run setup\x1b[0m:\n\n${startCommand}`
+      : `  Install it, start the engine, then re-run \x1b[1mbun run setup\x1b[0m:\n\n${installCommand}\n${startCommand}`;
 
   console.error(
     `\n\x1b[31m✗ ${reason}\x1b[0m\n` +
-      "  Local dev needs Electric, which runs as a local container, so a container\n" +
-      "  runtime is required.\n\n" +
-      `${action}\n\n` +
-      "  One-time: also enable \x1b[1mlogical replication\x1b[0m on the Neon project\n" +
-      "  (console → Settings) so Electric can replicate. See docs/electric-sync.md.\n",
+      "  Local dev runs Postgres and Electric as containers.\n\n" +
+      `${action}\n`,
   );
   exit(1);
 }
 
-async function waitForElectricHealth(timeoutMs = 20_000) {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    try {
-      const res = await fetch(ELECTRIC_HEALTH_URL, { signal: AbortSignal.timeout(2_000) });
-      if (res.status === 200) return true;
-    } catch {
-      // Not accepting requests yet — keep polling until the deadline.
-    }
-    await new Promise((resolve) => setTimeout(resolve, 1_000));
-  }
-  return false;
-}
-
-// Bring up the local Electric sync container so the agents/sessions UI has its
-// data source. The read layer is fully Electric-backed, so without this the
-// shape proxy 503s. Assumes the container runtime is present (assertDocker()
-// gates the setup run); an unhealthy container is a warning, not a failure.
-async function ensureElectric() {
-  step("Electric sync (local)");
-
-  const databaseUrl = directDatabaseUrl(readEffectiveLocalEnv());
-  if (!databaseUrl) {
-    warn("No DATABASE_URL yet — skipping Electric. Re-run setup once the database is configured.");
-    return;
-  }
-
-  // Pull up front (no-op if cached) so the first dev run doesn't stall on it.
-  if (runAllowFail("docker", ["pull", ELECTRIC_IMAGE]) !== 0) {
-    warn(`Could not pull ${ELECTRIC_IMAGE}. Check your network, then re-run setup.`);
-    return;
-  }
-
-  // Recreate so the container always tracks the current branch's DATABASE_URL.
-  spawnSync("docker", ["rm", "-f", ELECTRIC_CONTAINER], { stdio: "ignore" });
-  if (runAllowFail("docker", dockerRunArgs(databaseUrl, { detached: true })) !== 0) {
-    warn(`Failed to start the Electric container "${ELECTRIC_CONTAINER}".`);
-    return;
-  }
-
-  writeEnvValues(".env.local", { ELECTRIC_URL: ELECTRIC_LOCAL_URL });
-
-  if (await waitForElectricHealth()) {
-    ok(
-      `Electric live at ${ELECTRIC_LOCAL_URL} (container "${ELECTRIC_CONTAINER}"); set ELECTRIC_URL`,
-    );
-    return;
-  }
-
-  // Container is up but not serving — almost always logical replication is off.
-  warn(
-    "Electric started but isn't healthy yet. The usual cause is logical replication not being\n" +
-      "    enabled on the Neon project (console → Settings → enable logical replication).\n" +
-      `    ELECTRIC_URL is set; inspect with: docker logs --tail 40 ${ELECTRIC_CONTAINER}`,
-  );
-  const logs = runCapture("docker", ["logs", "--tail", "20", ELECTRIC_CONTAINER]);
-  const out = `${logs.stdout ?? ""}${logs.stderr ?? ""}`.trim();
-  if (out) {
-    console.log(
-      out
-        .split("\n")
-        .map((line) => `      ${line}`)
-        .join("\n"),
-    );
-  }
+function localDatabaseState() {
+  const { project } = currentIdentity();
+  const database = listLocalDatabases().find((candidate) => candidate.project === project);
+  if (!database) return "missing";
+  if (parseEnv(".env.local").OPENCOMPANY_LOCAL_DATABASE !== project) return "not-configured";
+  return database.running.length === 2 ? "ready" : "stopped";
 }
 
 async function ensureWebLocalHttps() {
@@ -1200,11 +1029,7 @@ async function main() {
       );
     }
     await ensureEnvFile(inspectState());
-    const state = inspectState();
-    const source = pullSharedDevEnv({
-      requireDatabaseUrl: SHARED_DATABASE_MODE,
-      requireNeonProject: !SHARED_DATABASE_MODE && state.neonProject !== "set",
-    });
+    const source = pullSharedDevEnv();
     removeGeneratedErrorReportingEnvAfterWrite();
     await ensureLocalDevDefaults();
     await ensureWebEnvFile();
@@ -1256,20 +1081,8 @@ async function main() {
         reason: `configure ${DESKTOP_AUTH_SECRET_ENV} for desktop Google sign-in (remove or correct an invalid personal override first)`,
       });
     }
-    if (
-      state.workos === "placeholder" ||
-      state.runner === "placeholder" ||
-      (!SHARED_DATABASE_MODE && state.neonProject === "placeholder") ||
-      (SHARED_DATABASE_MODE && state.databaseUrl === "placeholder")
-    ) {
-      const missingShared = [
-        ...state.workosMissingKeys,
-        ...state.runnerMissingKeys,
-        ...(!SHARED_DATABASE_MODE && state.neonProject === "placeholder"
-          ? ["NEON_PROJECT_ID"]
-          : []),
-        ...(SHARED_DATABASE_MODE && state.databaseUrl === "placeholder" ? ["DATABASE_URL"] : []),
-      ];
+    if (state.workos === "placeholder" || state.runner === "placeholder") {
+      const missingShared = [...state.workosMissingKeys, ...state.runnerMissingKeys];
       nextSteps.push({
         command: "bun run env:pull",
         reason: `pull shared development env vars into .env.local (${missingShared.join(", ")})`,
@@ -1288,38 +1101,26 @@ async function main() {
         reason: `configure local opencompany billing (${state.billingMissingKeys.join(", ")})`,
       });
     }
-    if (!SHARED_DATABASE_MODE && state.neonProject === "set") {
-      nextSteps.push({
-        command: "bun run db:branch:create",
-        reason: "create or refresh the Neon branch DATABASE_URL for this Git branch",
-      });
-    }
-    if (
-      state.workos === "ready" &&
-      (SHARED_DATABASE_MODE ? state.databaseUrl === "set" : state.neonProject === "set")
-    ) {
-      nextSteps.push({
-        command: "bun run db:migrate",
-        reason: "apply migrations against the configured DATABASE_URL",
-      });
-    }
-    const electric = dockerState();
+    const docker = dockerState();
     const caddy = caddyState();
-    const electricUrlSet = !isPlaceholder(readEffectiveLocalEnv().ELECTRIC_URL);
-    if (electric === "missing") {
+    const localDatabase = docker === "ready" ? localDatabaseState() : "unknown";
+    if (docker === "missing") {
       nextSteps.push({
-        command: "brew install orbstack",
-        reason: "install a container runtime so setup can start local Electric for web data sync",
+        command:
+          process.platform === "darwin"
+            ? "brew install orbstack"
+            : "install Docker Engine with the Compose plugin",
+        reason: "local Postgres and Electric run as containers",
       });
-    } else if (electric === "stopped") {
+    } else if (docker === "stopped") {
       nextSteps.push({
-        command: "open -a OrbStack",
-        reason: "start the Docker engine so `bun run setup` can bring up local Electric",
+        command: process.platform === "darwin" ? "open -a OrbStack" : "sudo service docker start",
+        reason: "start the Docker engine for local Postgres and Electric",
       });
-    } else if (!electricUrlSet) {
+    } else if (localDatabase !== "ready") {
       nextSteps.push({
-        command: "bun run setup",
-        reason: "start local Electric and set ELECTRIC_URL for API data sync",
+        command: "bun run db:up",
+        reason: "start and migrate the local database for this worktree and branch",
       });
     }
     if (!existsSync(WEB_ENV_PATH)) {
@@ -1339,8 +1140,8 @@ async function main() {
       JSON.stringify(
         {
           ...state,
-          electric,
-          electricUrl: electricUrlSet ? "set" : "placeholder",
+          docker,
+          localDatabase,
           caddy: caddy.available ? "ready" : "missing",
           webLocalHttps: webHttpsDisabled(process.env) ? "disabled" : webHttpsOrigin(process.env),
           nextSteps,
@@ -1364,9 +1165,9 @@ async function main() {
     );
   }
 
-  // Hard prerequisite — fail fast before touching env/db if the runtime that
-  // local Electric needs isn't available.
+  // Hard prerequisites — fail fast before touching env files or the database.
   assertDocker();
+  assertNoDatabaseOverrides();
 
   const state = inspectState();
   await ensureEnvFile(state);
@@ -1374,15 +1175,9 @@ async function main() {
   await ensureLocalDevDefaults();
   await ensureWorkOS(inspectState());
   await ensureLocalRunnerEnv(inspectState());
-  if (SHARED_DATABASE_MODE) {
-    await ensureSharedDatabaseUrl(inspectState());
-  } else {
-    await ensureNeonProject(inspectState());
-    await ensureBranchDatabase();
-  }
+  const database = await ensureLocalDatabase();
   await ensureStripe(inspectState());
-  await runMigrations();
-  await ensureElectric();
+  await runMigrations(database);
   await ensureWebLocalHttps();
   await ensureWebEnvFile();
 

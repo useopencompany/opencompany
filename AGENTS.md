@@ -15,7 +15,7 @@ Use judgment. The goal is not to follow rules mechanically; the goal is to ship 
 
 - Package manager: `bun@1.4.2`
 - Runtime: Node `>=20.20.0`
-- Stack: Turborepo, Bun, Next.js App Router, Drizzle, Neon Postgres, WorkOS AuthKit, Vercel AI Gateway, GitHub App integration.
+- Stack: Turborepo, Bun, Next.js App Router, Drizzle, Postgres, WorkOS AuthKit, Vercel AI Gateway, GitHub App integration.
 - Product app: `apps/web`
 - Public API: `apps/api`
 - Shared runner service: `apps/runner`
@@ -74,7 +74,7 @@ The user usually keeps a dev server running. Do not start another one unless ask
 - Migration or data-destructive work gets extra scrutiny. Explain rollback implications before running one-way operations.
 - New env vars require `.env.example` and the relevant docs update.
 - Production env vars must be added to the runtime-specific Infisical path and verified in the hosted service before release: the public API uses `prod` + `/api`, the web app uses `prod` + `/web`, the runner uses `prod` + `/runner`, and release automation uses `prod` + `/release`. Add required variables to the matching release preflight so a missing sync fails the release instead of silently disabling behavior.
-- Local setup should use branch-isolated Neon DBs through `bun run setup`. Avoid shared database mode unless explicitly needed.
+- Local development uses a Docker Compose Postgres and Electric per worktree and branch, created by `bun run setup`. Never point local env files at a hosted database.
 - Do not run production migrations or production-affecting scripts unless the user explicitly asks.
 
 ## Testing Expectations
@@ -111,7 +111,7 @@ Useful docs:
 - `CONTRIBUTING.md` - local checks and PR conventions
 - `docs/future-concepts/README.md` - speculative product and architecture ideas that may inform future work
 - `docs/getting-started.md` - local setup
-- `docs/database.md` - Neon, Drizzle, and migrations
+- `docs/database.md` - local databases, Drizzle, and migrations
 - `docs/deployment.md` - release flow
 - `docs/hosting.md` - Hetzner server and Kamal
 - `docs/env-vars.md` - environment variables
@@ -142,7 +142,7 @@ This section applies only when the system prompt gives you a staged environment 
 The dev WorkOS environment has a shared agent user (credentials come through `bun run setup` from
 Infisical `dev` `/web`). To verify authenticated routes without a browser sign-in:
 
-1. `bun run db:seed` — gives the agent user an onboarded workspace in the branch database.
+1. `bun run db:seed` — gives the agent user an onboarded workspace in the local database.
 2. `bun run agent:session` — prints a sealed `wos-session` cookie value to stdout.
 3. Send it on requests to the web app (`:3002`) or API (`:3001`), e.g.
    `curl -H "Cookie: wos-session=$(bun run --silent agent:session)" http://localhost:3002/`.
@@ -152,6 +152,6 @@ If the sandbox lacks the Stripe CLI or ngrok, set `STRIPE_LISTEN_DISABLED=1`,
 `OPENCOMPANY_NGROK_REQUIRED=0`, `OPENCOMPANY_NGROK_URL=""`, and a placeholder
 `OPENCOMPANY_STRIPE_WEBHOOK_SECRET` in `.env.override.local` before starting the dev stack.
 
-Cloud setup refreshes the schema-only `cloud-base` Neon branch and creates a sandbox-unique child branch from it. Do not override that parent or start the dev server against an unset `DATABASE_URL`.
+Setup starts Postgres and Electric in the sandbox's own Docker engine and migrates an empty database, so it needs no hosted database credentials. If Docker is unreachable, run `sudo service docker start`. Database URLs in the staged environment file are replaced with local ones.
 
 Local dev logs: `bun run dev` and `bun run dev:stream` write Turbo task output to `.context/logs/dev-turbo.json`. Use `bun run dev:logs -- --source runner --tail 100`, `bun run dev:logs -- --source web --tail 100`, `bun run dev:logs -- --errors`, or `bun run dev:logs -- --grep <text>` when debugging. The log file is gitignored and may contain sensitive terminal output, so summarize relevant lines instead of pasting large raw excerpts.

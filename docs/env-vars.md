@@ -250,13 +250,14 @@ incomplete. Configuration presence does not establish provider account eligibili
 
 ## Local generated values
 
-`bun run setup` writes branch-specific `DATABASE_URL`, the local API listener/origin and browser
+`bun run setup` writes the local `DATABASE_URL`, `API_DATABASE_URL`, and `RUNNER_DATABASE_URL`, the local API listener/origin and browser
 allowlist, web ports/origins, runner tokens, a workspace-specific `RUNNER_SANDBOX_NAMESPACE`, and
 Electric configuration to `.env.local`. It mirrors
 only the web auth/proxy/compatibility and observability subset into `apps/web/.env.local`;
 API/runner provider credentials are not copied into that app-local file.
-Do not put branch database URLs or generated local tokens in Infisical. `.env.override.local` may
-override a developer's generated values and remains gitignored.
+Do not put local database URLs or generated local tokens in Infisical. `.env.override.local` may
+override a developer's other generated values and remains gitignored; setup rejects database and
+Electric overrides.
 
 ## Adding or removing a variable
 

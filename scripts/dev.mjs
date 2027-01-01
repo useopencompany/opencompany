@@ -1,5 +1,5 @@
 // Called by: root `bun run dev`, `bun run dev:web`, and `bun run dev:stream`.
-// Purpose: starts the web dev proxy, local HTTPS, and ngrok when available, then runs
+// Purpose: starts the local database, web dev proxy, local HTTPS, and ngrok when available, then runs
 // the local Turbo dev stack (web app + runner + Stripe listener).
 
 import "./load-env.mjs";
@@ -7,7 +7,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync } from "node:fs";
 import { exit } from "node:process";
 import { startWebLocalHttpsProxy, webHttpsDisabled, webHttpsPort } from "./lib/caddy-dev.mjs";
-import { ELECTRIC_LOCAL_URL } from "./lib/electric-dev.mjs";
+import { recordedDatabase, startLocalDatabase } from "./lib/local-database.mjs";
 import {
   envForTunnel,
   ngrokConfigState,
@@ -26,7 +26,7 @@ const webDevPorts = selectWebDevPorts({ httpsDisabled: webHttpsDisabled() });
 if (webDevPorts?.isolated) {
   console.log(
     `\nConfigured web ports are already in use; using this workspace's isolated ports ` +
-      `(${webDevPorts.app}-${webDevPorts.electric}).`,
+      `(${webDevPorts.app}-${webDevPorts.api}).`,
   );
   Object.assign(
     process.env,
@@ -76,6 +76,7 @@ for (const signal of ["SIGHUP", "SIGINT", "SIGTERM"]) {
 }
 
 assertWebDevPortsAvailable();
+const localDatabaseEnv = await startRecordedDatabase();
 webProxyTarget = await prepareWebProxyTarget(port);
 webLocalHttps = await startWebHttps(webProxyTarget.port);
 
@@ -93,20 +94,28 @@ const devEnvironment = {
   ...webHttpsEnv,
   ...resolveWebDevEnv({ port, processEnv: process.env, tunnelEnv, webHttpsEnv }),
   OPENCOMPANY_DEV_APP: "web",
+  // Last, so database or Electric values injected by Infisical never reach the dev stack.
+  ...localDatabaseEnv,
 };
-useLocalElectric(devEnvironment);
 dev = spawn(turboBin, ["dev", ...turboArgs], {
   stdio: "inherit",
   env: devEnvironment,
 });
 
-function useLocalElectric(env) {
-  env.ELECTRIC_URL = ELECTRIC_LOCAL_URL;
-  // Electric Cloud credentials injected by Infisical identify a hosted source and must never be
-  // paired with the branch-local Electric service started by `bun run setup`.
-  delete env.ELECTRIC_SOURCE_ID;
-  delete env.ELECTRIC_SOURCE_SECRET;
-  delete env.ELECTRIC_TOKEN;
+async function startRecordedDatabase() {
+  try {
+    const recorded = recordedDatabase();
+    if (!recorded) {
+      throw new Error(
+        "none is configured for this worktree and branch. " +
+          "Run `bun run setup`, or `bun run db:up` if you only switched branches.",
+      );
+    }
+    return (await startLocalDatabase(recorded)).environment;
+  } catch (error) {
+    console.error(`\nCould not start the local database: ${error.message}\n`);
+    exit(1);
+  }
 }
 
 function stopWebDevProxy() {

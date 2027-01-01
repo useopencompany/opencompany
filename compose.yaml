@@ -1,0 +1,62 @@
+# Local development Postgres and Electric. Do not run `docker compose` here directly:
+# scripts/local-database.mjs gives each worktree, branch, and sandbox its own project,
+# ports, and volumes. See docs/database.md#local-databases.
+
+x-labels: &labels
+  dev.opencompany.service: local-database
+  dev.opencompany.worktree-key: ${LOCAL_DATABASE_WORKTREE_KEY:?Run bun run db:up}
+  dev.opencompany.worktree: ${LOCAL_DATABASE_WORKTREE:?Run bun run db:up}
+  dev.opencompany.branch: ${LOCAL_DATABASE_BRANCH:?Run bun run db:up}
+  dev.opencompany.sandbox: ${LOCAL_DATABASE_SANDBOX-}
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+    command: ["postgres", "-c", "wal_level=logical"]
+    environment:
+      POSTGRES_DB: ${LOCAL_DATABASE_NAME:?Run bun run db:up}
+      POSTGRES_PASSWORD: ${LOCAL_DATABASE_PASSWORD:?Run bun run db:up}
+    ports:
+      - "127.0.0.1:${LOCAL_DATABASE_POSTGRES_PORT:?Run bun run db:up}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      # Probe TCP: the image's first-boot init server listens only on the Unix socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+    restart: unless-stopped
+    labels: *labels
+
+  electric:
+    # Same build as the production accessory in apps/api/config/deploy.yml.
+    image: electricsql/electric@sha256:c9c666a59e12d7d10e0ff6c3619a3a39569ae15236b1023655c422d844da5fa7
+    environment:
+      DATABASE_URL: postgresql://postgres:${LOCAL_DATABASE_PASSWORD}@postgres:5432/${LOCAL_DATABASE_NAME}?sslmode=disable
+      # Safe only because the port is published on loopback.
+      ELECTRIC_INSECURE: "true"
+      ELECTRIC_STORAGE_DIR: /var/electric
+    ports:
+      - "127.0.0.1:${LOCAL_DATABASE_ELECTRIC_PORT:?Run bun run db:up}:3000"
+    volumes:
+      # Paired with the replication slot in postgres-data. Always delete both together.
+      - electric-data:/var/electric
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      # Electric answers 202 until replication is active, which `curl --fail` would accept.
+      test:
+        ["CMD-SHELL", 'test "$$(curl -s -o /dev/null -w "%{http_code}" http://localhost:3000/v1/health)" = 200']
+      interval: 1s
+      timeout: 3s
+      retries: 60
+    restart: unless-stopped
+    labels: *labels
+
+volumes:
+  postgres-data:
+    labels: *labels
+  electric-data:
+    labels: *labels

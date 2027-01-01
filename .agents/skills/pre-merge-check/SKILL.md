@@ -86,7 +86,7 @@ Trigger one or more checks based on what changed:
 
 | Files changed | Must check |
 |---|---|
-| `scripts/setup.mjs`, `scripts/neon-branch.mjs`, `package.json` scripts section | `docs/getting-started.md` mentions the new/changed flow |
+| `scripts/setup.mjs`, `scripts/local-database.mjs`, `compose.yaml`, `package.json` scripts section | `docs/getting-started.md` and `docs/database.md` mention the new/changed flow |
 | `packages/db/**`, `drizzle/**`, schema changes | `docs/database.md` reflects new tables / workflow |
 | `apps/api/src/auth.ts`, `apps/api/src/browser-origins.ts`, `apps/web/lib/auth.ts`, `apps/web/proxy.ts`, `apps/web/app/auth/**`, auth UI components | `docs/auth.md` is accurate |
 | New top-level package script | `docs/` mentions when to run it |
@@ -105,7 +105,7 @@ If `package.json` changed:
 - If a new runtime dep was added, briefly note what for in the PR summary suggestion.
 If the lockfile changes locally, run `bun install --frozen-lockfile` to verify it is consistent.
 
-### 6. WorkOS/Neon dashboard changes
+### 6. WorkOS dashboard changes
 
 If `apps/web/proxy.ts` `unauthenticatedPaths` or `redirectUri` changed, or `NEXT_PUBLIC_WORKOS_REDIRECT_URI` semantics changed: remind the user to update the WorkOS dashboard allowlist in any environment that's affected (and note this in the PR description).
 
@@ -123,4 +123,4 @@ End with a one-line verdict: `Ready to merge` or `Address blockers first`. If lo
 
 - Don't run `git push`, `gh pr merge`, or any other action that ships code. This skill is read-only audit + suggest.
 - Report documentation gaps; edit only when the user has requested fixes.
-- Don't run the dev server or migrations against `main`'s Neon branch. The current branch's Neon DB is fine for lint/typecheck.
+- Don't run the dev server or migrations against a hosted database. Use this worktree's local database.

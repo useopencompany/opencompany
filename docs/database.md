@@ -1,7 +1,7 @@
 # Database and migrations
 
-opencompany uses Postgres and Drizzle. Local development creates a Neon child branch for the
-current Git branch; production releases use `PRODUCTION_DATABASE_URL` only inside the release
+opencompany uses Postgres and Drizzle. Local development runs Postgres in Docker for each worktree
+and branch; production releases use `PRODUCTION_DATABASE_URL` only inside the release
 workflow. Production runs on the [Postgres accessory](hosting.md#postgres), where each service has
 its own [role](hosting.md#database-roles). `bun run db:tunnel:prod` and `bun run db:psql:prod` open
 a read-only session.
@@ -20,14 +20,41 @@ Physical changes need a migration; TypeScript-only edits do not.
 
 Feature query helpers live in `packages/db/src/*`; import their narrow package exports where practical.
 
-## Local branches
+## Local databases
 
-`bun run setup` creates or reuses a branch derived from the configured Neon parent and writes its
-pooled connection to `.env.local`. The API and runner each keep one
-node-postgres pool, which also serves shared packages through `getDb()`. Both need a direct
-connection: `API_DATABASE_URL` and `RUNNER_DATABASE_URL` are required in production and fall back to
-`DATABASE_URL` locally. Run `bun run db:branch:create` to refresh the
-current branch and `bun run db:branch:delete` only after verifying the exact target.
+`bun run setup` starts Postgres and Electric from `compose.yaml` and applies all migrations. Every
+combination of worktree, Git branch, and E2B sandbox gets its own Compose project, with its own
+volumes and loopback-only ports. Data survives restarts and rerunning setup.
+
+Setup writes the addresses to `.env.local`: `DATABASE_URL`, `API_DATABASE_URL`,
+`RUNNER_DATABASE_URL`, and `ELECTRIC_URL`, all on `127.0.0.1`. Electric itself reaches Postgres
+over the Compose network. The API and runner each keep one node-postgres pool, which also serves
+shared packages through `getDb()`. Both need a direct connection: `API_DATABASE_URL` and
+`RUNNER_DATABASE_URL` are required in production. The web app has no database access.
+
+`bun run dev` starts the recorded database if it is stopped, and replaces
+any hosted database or Electric values inherited from Infisical. It refuses to start with a
+database that belongs to another worktree or branch, for example after `.env.local` was copied.
+
+| Command | Effect |
+| --- | --- |
+| `bun run db:up` | Start the database for this worktree and branch, and migrate it |
+| `bun run db:stop` | Stop the containers and keep the data |
+| `bun run db:logs` | Follow the Postgres and Electric logs |
+| `bun run db:reset` | Delete this branch's data, then start and migrate an empty database |
+| `bun run db:delete` | Delete this branch's containers and data |
+| `bun run db:prune` | List databases whose worktree or branch is gone; add `--yes` to delete them |
+
+After switching or renaming a branch, run `bun run db:up` to get that branch's database;
+`bun run dev` stops with an error until you do. Run `bun run db:prune` now and then, because removing
+a worktree does not remove its database. It skips databases created under another sandbox ID, since
+their checkouts cannot be verified.
+
+The Postgres and Electric volumes form one unit, because Electric's shape log follows a replication
+slot in Postgres. The commands above always delete both; do not remove one by hand.
+
+Setup used to start containers named `opencompany-electric` or `opencompany-electric-<port>`. Once
+no older checkout uses one, remove it with `docker rm -f <name>`.
 
 ## Migrations
 
@@ -37,7 +64,7 @@ bun run db:migrations:check
 bun run db:migrate
 ```
 
-Generate a migration for physical schema changes, inspect the SQL, and test it on the branch-local
+Generate a migration for physical schema changes, inspect the SQL, and test it on the local
 database. Never edit already-applied migrations or the Drizzle journal. CI checks schema/migration
 coupling and journal consistency, and applies the whole history to the production Postgres 17 image.
 

@@ -11,8 +11,7 @@
 - Node `20.20.0` or newer
 - Infisical CLI authenticated to this project with
   `infisical login --domain https://infisical.opencompany.cloud`
-- Neon CLI access to the development project
-- Docker or OrbStack for local Electric
+- OrbStack, Docker Desktop, or Docker Engine with the Compose plugin, for local Postgres and Electric
 - Stripe CLI for local billing webhooks
 - Caddy for the web app's local HTTPS origin (setup can install it with Homebrew on macOS)
 
@@ -31,8 +30,8 @@ bun run dev:web
 ```
 
 Setup copies `.env.example` to `.env.local` when needed, pulls Infisical `dev` values from `/web`
-and `/runner`, creates or reuses a Neon child branch named for the current Git branch, runs the
-checked-in migrations, starts local Electric, and mirrors the required values to
+and `/runner`, starts Postgres and Electric in Docker for this worktree and branch, runs the
+checked-in migrations, and mirrors the required values to
 `apps/web/.env.local`. It is safe to rerun.
 
 Setup also generates `OPENCOMPANY_DESKTOP_AUTH_SECRET` for local desktop Google sign-in,
@@ -42,7 +41,7 @@ overwriting it. With the web server running, use `bun run dev:electron:local` to
 
 The local web app is a presentation client. Product commands, identity persistence, and authorized
 read models are served by the local API; the runner claims durable execution and background work
-directly from the branch database.
+directly from the local database.
 
 Use `bun run setup -- --check` for a read-only readiness report. `bun run env:pull` refreshes shared
 development values, and `bun run setup:stripe` refreshes local Stripe configuration.
@@ -68,9 +67,9 @@ because provider output can be sensitive.
 
 ## Database isolation
 
-The default is one Neon branch per Git branch. Do not replace `DATABASE_URL` with a shared database
-to work around setup failures. `OPENCOMPANY_SHARED_DATABASE=1` is an explicit escape hatch only.
-Delete an abandoned branch with `bun run db:branch:delete` after resolving its exact target.
+Each worktree, Git branch, and E2B sandbox has its own Postgres and Electric. Setup rejects database
+or Electric values in `.env.override.local`, because they would bypass that isolation. See
+[local databases](database.md#local-databases) for how to stop, reset, and clean up databases.
 
 ## First verification
 
@@ -79,7 +78,7 @@ foreground chat message, reload during or after the Run, and confirm the durable
 
 Headless environments (coding agents, CI-like sandboxes) verify the same authenticated surface
 without a browser sign-in: run `bun run db:seed` to give the shared agent dev user an onboarded
-workspace in the branch database, then send the sealed cookie printed by `bun run agent:session`
+workspace in the local database, then send the sealed cookie printed by `bun run agent:session`
 on requests, for example
 `curl -H "Cookie: wos-session=$(bun run --silent agent:session)" http://localhost:3002/`.
 The credentials arrive through `bun run setup`; `bun run agent:provision` (re)creates the WorkOS

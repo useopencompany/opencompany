@@ -6,7 +6,7 @@ Start with:
   Workflow, Wiki, and coding paths.
 - [Getting started](./getting-started.md) — local prerequisites, branch-isolated setup, and development.
 - [Architecture](./architecture.md) — application, runner, database, and integration boundaries.
-- [Database](./database.md) — Neon branches, Drizzle schemas, and migration rules.
+- [Database](./database.md) — local databases, Drizzle schemas, and migration rules.
 - [Runner](./runner.md) — durable workers and internal endpoints.
 - [Deployment](./deployment.md) — production release and rollback flow.
 - [CI security](./ci-security.md) — pull-request trust boundaries and GitHub Actions settings.

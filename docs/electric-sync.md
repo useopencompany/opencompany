@@ -19,11 +19,11 @@ Job read models expose only bounded activity and normalized result fields. Worke
 provider payloads, credential locators, physical Actor fields, and raw result data do not enter the
 read model.
 
-Local setup starts a self-hosted Electric container when Docker or OrbStack is available and writes
-`ELECTRIC_URL` for the local API stack. Run `bun run electric:dev` to keep Electric in the
-foreground. Hosted API uses either `ELECTRIC_URL` plus `ELECTRIC_TOKEN`, or Electric Cloud source
-credentials. Electric must connect directly, never through a pooler, to a Postgres with logical
-replication enabled.
+Local setup starts Electric next to Postgres for each worktree and branch, and writes `ELECTRIC_URL`
+for the local API. It runs without a secret because its port is published only on loopback. Run
+`bun run db:logs` to follow its logs; see [local databases](database.md#local-databases). Hosted API
+uses either `ELECTRIC_URL` plus `ELECTRIC_TOKEN`, or Electric Cloud source credentials. Electric must
+connect directly, never through a pooler, to a Postgres with logical replication enabled.
 
 ## Production self-hosting
 

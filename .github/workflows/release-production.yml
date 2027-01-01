@@ -232,8 +232,7 @@ jobs:
           mkdir -p ~/.ssh
           printf '%s\n' "$VM_SSH_KNOWN_HOSTS" >> ~/.ssh/known_hosts
 
-      # PRODUCTION_DATABASE_URL reaches the Postgres accessory through 127.0.0.1:15432. Opening the
-      # tunnel does not contact Postgres, so it also succeeds while the URL still points at Neon.
+      # PRODUCTION_DATABASE_URL reaches the Postgres accessory through 127.0.0.1:15432.
       # The SSH options match ssh.proxy_command in apps/api/config/deploy.yml.
       - name: Open the production database tunnel
         if: ${{ steps.current-before-prepare.outputs.should_release == 'true' }}
