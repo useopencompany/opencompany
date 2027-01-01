@@ -22,14 +22,13 @@ vi.mock("./db", () => ({
     return database.db;
   },
 }));
-// Keep the real HTTP driver's transaction behavior, without production credentials or requests.
-vi.mock("@opencompany/db/client", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@opencompany/db/client")>();
-  return {
-    ...original,
-    getDb: () => original.createDb("postgresql://test:test@localhost/test"),
-  };
-});
+// The runner must inject its own database; reaching the package default here is a bug.
+vi.mock("@opencompany/db/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@opencompany/db/client")>()),
+  getDb: () => {
+    throw new Error("Unexpected default database access.");
+  },
+}));
 
 const actor = {
   userId: "user_1",

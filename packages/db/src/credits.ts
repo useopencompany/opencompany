@@ -16,10 +16,10 @@ export function usdMicrosToCents(micros: number) {
   return Math.round(micros / USD_MICROS_PER_CENT);
 }
 
-// Every money mutation below is a single-statement CTE chain. The web client
-// is neon-http (no interactive transactions), so chaining the ledger insert
-// and balance upsert inside one statement is what makes them atomic — do not
-// split these into sequential drizzle calls.
+// Every money mutation below is a single-statement CTE chain. Chaining
+// the ledger insert and balance upsert inside one statement keeps them atomic
+// even when the caller has no open transaction — do not split these into
+// sequential drizzle calls.
 
 function rowsFromExecute<T extends Record<string, unknown>>(result: unknown): T[] {
   if (Array.isArray(result)) return result as T[];

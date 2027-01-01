@@ -82,7 +82,6 @@
     "bench": "bun --env-file=.env.local packages/agent/evals/index.ts"
   },
   "dependencies": {
-    "@neondatabase/serverless": "^1.2.1",
     "@opencompany/db": "workspace:*",
     "@opencompany/wiki": "workspace:*",
     "@workos-inc/node": "^10.13.0",

@@ -5,7 +5,6 @@
     "": {
       "name": "cursor-clone",
       "dependencies": {
-        "@neondatabase/serverless": "^1.2.1",
         "@opencompany/db": "workspace:*",
         "@opencompany/wiki": "workspace:*",
         "@workos-inc/node": "^10.13.0",
@@ -493,7 +492,6 @@
       "name": "@opencompany/db",
       "version": "0.2.0",
       "dependencies": {
-        "@neondatabase/serverless": "^1.2.1",
         "@opencompany/agent-runtime": "workspace:*",
         "@opencompany/core": "workspace:*",
         "@opencompany/crypto": "workspace:*",
@@ -1457,8 +1455,6 @@
     "@napi-rs/keyring-win32-x64-msvc": ["@napi-rs/keyring-win32-x64-msvc@1.2.0", "", { "os": "win32", "cpu": "x64" }, "sha512-xFlx/TsmqmCwNU9v+AVnEJgoEAlBYgzFF5Ihz1rMpPAt4qQWWkMd4sCyM1gMJ1A/GnRqRegDiQpwaxGUHFtFbA=="],
 
     "@napi-rs/wasm-runtime": ["@napi-rs/wasm-runtime@1.1.4", "", { "dependencies": { "@tybys/wasm-util": "^0.10.1" }, "peerDependencies": { "@emnapi/core": "^1.7.1", "@emnapi/runtime": "^1.7.1" } }, "sha512-3NQNNgA1YSlJb/kMH1ildASP9HW7/7kYnRI2szWJaofaS1hWmbGI4H+d3+22aGzXXN9IJ+n+GiFVcGipJP18ow=="],
-
-    "@neondatabase/serverless": ["@neondatabase/serverless@1.2.1", "", {}, "sha512-PI2JjuyEFE7oZDTkV/s6WP4KEceCwnjQHClfunhysuIATtvcVTBLdA4UgHTnJo7C0mkK+OZ6U7SV1NDnYa0HgA=="],
 
     "@next/env": ["@next/env@16.4.6", "", {}, "sha512-SunBjJ6t+oBtecS3dTjdVuMhUogP5wD/vrGL5EVuQYM1iS4O5ilL51HkiJ3sPjMzRHiCChvr4dbaSJbR7F3lxA=="],
 

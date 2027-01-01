@@ -18,7 +18,7 @@ import {
   startCodexChatWorker,
   sweepTerminalCodexChatSandboxes,
 } from "./codex-chat-worker";
-import { assertRunnerDbConfig, closeDb, getDbPool } from "./db";
+import { closeDb, getDbPool, initializeRunnerDb } from "./db";
 import { loadEnv } from "./env";
 import { startGmailPollWorker } from "./gmail-poll-worker";
 import { startGranolaPollWorker } from "./granola-poll-worker";
@@ -55,7 +55,7 @@ installProcessErrorBackstop();
 
 const env = loadEnv();
 const chatPresentation = createChatPresentationStream();
-assertRunnerDbConfig();
+initializeRunnerDb();
 if (env.taskWorkerEnabled) requireChatAttachmentCleanupToken(env);
 // The LLM broker can be left holding unsettled tokens if a runner dies mid-delegation.
 // Sweep them every 60s; the partial-index scan is cheap and the settlement CAS makes it safe

@@ -1,83 +1,59 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { assertRunnerDbConfig, toDirectEndpoint } from "./db";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-function databaseUrl(host: string, database = "neondb", params = "") {
-  return `db://${host}/${database}${params}`;
-}
+describe("initializeRunnerDb", () => {
+  let runnerDb: typeof import("./db");
 
-describe("toDirectEndpoint", () => {
-  it("strips the -pooler label from a Neon pooled host", () => {
-    expect(
-      toDirectEndpoint(
-        databaseUrl(
-          "ep-cool-name-123-pooler.c-3.eu-central-1.aws.neon.tech",
-          "neondb",
-          "?sslmode=require",
-        ),
-      ),
-    ).toBe(
-      databaseUrl("ep-cool-name-123.c-3.eu-central-1.aws.neon.tech", "neondb", "?sslmode=require"),
-    );
+  beforeEach(async () => {
+    vi.resetModules();
+    vi.stubEnv("RUNNER_DATABASE_URL", undefined);
+    vi.stubEnv("DATABASE_URL", undefined);
+    vi.stubEnv("RUNNER_DB_POOL_MAX", undefined);
+    runnerDb = await import("./db");
   });
 
-  it("leaves an already-direct host unchanged", () => {
-    const direct = databaseUrl(
-      "ep-cool-name-123.c-3.eu-central-1.aws.neon.tech",
-      "neondb",
-      "?sslmode=require",
-    );
-    expect(toDirectEndpoint(direct)).toBe(direct);
+  afterEach(async () => {
+    await runnerDb.closeDb();
+    vi.unstubAllEnvs();
   });
 
-  it("leaves a non-Neon host unchanged", () => {
-    const local = databaseUrl("localhost:5432", "app");
-    expect(toDirectEndpoint(local)).toBe(local);
-  });
-});
+  it("shares one pool between the runner and the shared packages", async () => {
+    vi.stubEnv("RUNNER_DATABASE_URL", "postgresql://runner.example/app");
+    vi.stubEnv("DATABASE_URL", "postgresql://default.example/app");
+    vi.stubEnv("RUNNER_DB_POOL_MAX", "4");
 
-describe("assertRunnerDbConfig", () => {
-  const original = {
-    RUNNER_DATABASE_URL: process.env.RUNNER_DATABASE_URL,
-    DATABASE_URL: process.env.DATABASE_URL,
-    RUNNER_DB_POOL_MAX: process.env.RUNNER_DB_POOL_MAX,
-  };
+    runnerDb.initializeRunnerDb();
 
-  beforeEach(() => {
-    delete process.env.RUNNER_DATABASE_URL;
-    delete process.env.DATABASE_URL;
-    delete process.env.RUNNER_DB_POOL_MAX;
+    const shared = await import("@opencompany/db/client");
+    expect(shared.getDb()).toBe(runnerDb.getDb());
+    expect(shared.getDbPool().options).toMatchObject({
+      connectionString: "postgresql://runner.example/app",
+      max: 4,
+    });
   });
 
-  afterEach(() => {
-    for (const [key, value] of Object.entries(original)) {
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
-    }
+  it("falls back to DATABASE_URL in development", () => {
+    vi.stubEnv("DATABASE_URL", "postgresql://default.example/app");
+
+    runnerDb.initializeRunnerDb();
+
+    expect(runnerDb.getDbPool().options.connectionString).toBe("postgresql://default.example/app");
   });
 
-  it("accepts a DATABASE_URL fallback", () => {
-    process.env.DATABASE_URL = databaseUrl("host-pooler.neon.tech", "db");
-    expect(() => assertRunnerDbConfig()).not.toThrow();
-  });
+  it("requires RUNNER_DATABASE_URL in production", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("DATABASE_URL", "postgresql://default.example/app");
 
-  it("accepts an explicit RUNNER_DATABASE_URL override", () => {
-    process.env.RUNNER_DATABASE_URL = databaseUrl("host.neon.tech", "db");
-    expect(() => assertRunnerDbConfig()).not.toThrow();
+    expect(() => runnerDb.initializeRunnerDb()).toThrow(/RUNNER_DATABASE_URL is required/);
   });
 
   it("throws when neither URL is set", () => {
-    expect(() => assertRunnerDbConfig()).toThrow(/RUNNER_DATABASE_URL or DATABASE_URL/);
+    expect(() => runnerDb.initializeRunnerDb()).toThrow(/RUNNER_DATABASE_URL or DATABASE_URL/);
   });
 
-  it("throws on a non-integer pool max", () => {
-    process.env.DATABASE_URL = databaseUrl("host.neon.tech", "db");
-    process.env.RUNNER_DB_POOL_MAX = "abc";
-    expect(() => assertRunnerDbConfig()).toThrow(/RUNNER_DB_POOL_MAX/);
-  });
+  it.each(["abc", "0"])("rejects RUNNER_DB_POOL_MAX=%s", (max) => {
+    vi.stubEnv("DATABASE_URL", "postgresql://default.example/app");
+    vi.stubEnv("RUNNER_DB_POOL_MAX", max);
 
-  it("throws on a non-positive pool max", () => {
-    process.env.DATABASE_URL = databaseUrl("host.neon.tech", "db");
-    process.env.RUNNER_DB_POOL_MAX = "0";
-    expect(() => assertRunnerDbConfig()).toThrow(/RUNNER_DB_POOL_MAX/);
+    expect(() => runnerDb.initializeRunnerDb()).toThrow(/RUNNER_DB_POOL_MAX/);
   });
 });

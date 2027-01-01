@@ -11,7 +11,7 @@ accessories of the API that application releases leave running:
 | Runner      | Hetzner | durable Run execution, schedules, ingestion, integration workers, sandboxes, internal transports, and the LLM broker |
 | Marketing   | Vercel  | public marketing site                                                                                                |
 | Docs        | Vercel  | public product and API documentation                                                                                 |
-| Postgres    | Hetzner | the product database once production moves off Neon ([hosting](hosting.md#postgres))                                 |
+| Postgres    | Hetzner | the product database ([hosting](hosting.md#postgres))                                                                |
 | Electric    | Hetzner | private Postgres shape sync for the API-owned authorized read-model proxy                                            |
 
 The Vercel project roots are `apps/web`, `apps/marketing`, and `apps/docs`. Release automation
@@ -226,7 +226,7 @@ release re-verifies the signed output before uploading it.
 
 The release runs `bun run db:migrate` against `PRODUCTION_DATABASE_URL` when the database surface
 changed since its own last successful SHA, or for a manually forced full release. The release opens an
-SSH tunnel first, so the URL can point at `127.0.0.1:15432` ([hosting](hosting.md#releases)). Vercel builds
+SSH tunnel first, and the URL points at `127.0.0.1:15432` ([hosting](hosting.md#releases)). Vercel builds
 and backend images finish first, but the API and runner boot after migration, so migrations must be
 additive and compatible with the currently deployed API and runner as well as the previous safe
 application revision. Never

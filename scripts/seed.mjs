@@ -5,8 +5,9 @@
 // reads from creating organizations at runtime.
 import { randomUUID } from "node:crypto";
 import "./load-env.mjs";
-import { neon } from "@neondatabase/serverless";
 import { WorkOS } from "@workos-inc/node";
+import { sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/node-postgres";
 
 const WORKSPACE_NAME = "Agent Dev";
 
@@ -36,38 +37,48 @@ if (!membership) {
   );
 }
 
-const sql = neon(process.env.DATABASE_URL);
+const db = drizzle(process.env.DATABASE_URL);
 const now = new Date();
 
-await sql`
-  insert into goat.users (workos_user_id, email, first_name, last_name, onboarded_at, updated_at)
-  values (${user.id}, ${user.email}, ${user.firstName}, ${user.lastName}, ${now}, ${now})
-  on conflict (workos_user_id) do update set
-    email = excluded.email,
-    onboarded_at = coalesce(users.onboarded_at, excluded.onboarded_at),
-    updated_at = excluded.updated_at
-`;
+try {
+  const workspaceId = await db.transaction(async (tx) => {
+    await tx.execute(sql`
+      insert into goat.users (workos_user_id, email, first_name, last_name, onboarded_at, updated_at)
+      values (${user.id}, ${user.email}, ${user.firstName}, ${user.lastName}, ${now}, ${now})
+      on conflict (workos_user_id) do update set
+        email = excluded.email,
+        onboarded_at = coalesce(users.onboarded_at, excluded.onboarded_at),
+        updated_at = excluded.updated_at
+    `);
 
-const [workspace] = await sql`
-  insert into goat.workspaces (id, workos_organization_id, name, created_by_workos_id, updated_at)
-  values (${`workspace_${randomUUID()}`}, ${membership.organizationId}, ${WORKSPACE_NAME}, ${user.id}, ${now})
-  on conflict (workos_organization_id) do update set updated_at = excluded.updated_at
-  returning id
-`;
+    const {
+      rows: [workspace],
+    } = await tx.execute(sql`
+      insert into goat.workspaces (id, workos_organization_id, name, created_by_workos_id, updated_at)
+      values (${`workspace_${randomUUID()}`}, ${membership.organizationId}, ${WORKSPACE_NAME}, ${user.id}, ${now})
+      on conflict (workos_organization_id) do update set updated_at = excluded.updated_at
+      returning id
+    `);
 
-await sql`
-  insert into goat.workspace_members (id, workspace_id, user_workos_id, role, updated_at)
-  values (${`goat_wsm_${randomUUID()}`}, ${workspace.id}, ${user.id}, 'admin', ${now})
-  on conflict (workspace_id, user_workos_id) do nothing
-`;
+    await tx.execute(sql`
+      insert into goat.workspace_members (id, workspace_id, user_workos_id, role, updated_at)
+      values (${`goat_wsm_${randomUUID()}`}, ${workspace.id}, ${user.id}, 'admin', ${now})
+      on conflict (workspace_id, user_workos_id) do nothing
+    `);
 
-// Every workspace has exactly one default wiki. createWorkspace() creates it atomically with
-// the workspace, but this script inserts the workspace directly, so it has to hold the same
-// invariant -- without it every Wiki entry point resolves no wiki and 404s.
-await sql`
-  insert into goat.wikis (id, workspace_id, name, slug, access, is_default, created_by_workos_id, updated_at)
-  values (${`wiki_${randomUUID()}`}, ${workspace.id}, 'Company', 'company', 'workspace', true, ${user.id}, ${now})
-  on conflict do nothing
-`;
+    // Every workspace has exactly one default wiki. createWorkspace() creates it atomically with
+    // the workspace, but this script inserts the workspace directly, so it has to hold the same
+    // invariant -- without it every Wiki entry point resolves no wiki and 404s.
+    await tx.execute(sql`
+      insert into goat.wikis (id, workspace_id, name, slug, access, is_default, created_by_workos_id, updated_at)
+      values (${`wiki_${randomUUID()}`}, ${workspace.id}, 'Company', 'company', 'workspace', true, ${user.id}, ${now})
+      on conflict do nothing
+    `);
 
-console.log(`Seeded ${email} (${user.id}) into workspace ${workspace.id} ("${WORKSPACE_NAME}").`);
+    return workspace.id;
+  });
+
+  console.log(`Seeded ${email} (${user.id}) into workspace ${workspaceId} ("${WORKSPACE_NAME}").`);
+} finally {
+  await db.$client.end();
+}

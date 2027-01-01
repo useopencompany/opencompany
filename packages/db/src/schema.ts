@@ -61,8 +61,8 @@ export type WorkspaceIntegrationCredentialEncryptedPayload = EncryptedPayload;
 
 // Postgres `bytea` for small binary blobs (user-uploaded avatars, PRO-47).
 // Drizzle has no built-in bytea helper; values round-trip as Node Buffers.
-// The neon-http driver returns bytea as a hex string ("\\x...") rather than a
-// Buffer, so normalize defensively on read.
+// JSON-aggregated rows carry bytea as hex text ("\\x...") rather than a Buffer,
+// so normalize on read.
 const bytea = customType<{ data: Buffer }>({
   dataType() {
     return "bytea";

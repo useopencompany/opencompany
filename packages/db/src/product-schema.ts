@@ -70,8 +70,8 @@ const vector = customType<{ data: string }>({
   },
 });
 
-// Immutable skill bundles retain every source file byte-for-byte. Normalize both pooled Postgres
-// Buffers and Neon HTTP hex strings at the schema boundary so repositories always receive bytes.
+// Immutable skill bundles retain every source file byte-for-byte. Normalize both driver
+// Buffers and hex text from JSON aggregation at the schema boundary so repositories always receive bytes.
 const bytea = customType<{ data: Buffer }>({
   dataType() {
     return "bytea";

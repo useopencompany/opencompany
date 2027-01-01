@@ -2,8 +2,7 @@
 
 The product API, the runner and Electric run on one Hetzner server, deployed with
 [Kamal](https://kamal-deploy.org) 2.12.0. Web, marketing and docs stay on Vercel and secrets in
-Infisical. The server also defines a [Postgres accessory](#postgres). Production data stays on Neon
-until the cutover points the database URLs at it.
+Infisical. Production data lives in the [Postgres accessory](#postgres) on the same server.
 
 ```
 kamal-proxy :80/:443
@@ -25,7 +24,6 @@ kamal-proxy :80/:443
 | Firewall | Hetzner Cloud Firewall, inbound 22, 80 and 443 only |
 | Backups | Hetzner backups on |
 | Swap | 4 GB, `/swapfile` |
-| Neon latency | About 6 ms for `select 1` to the direct endpoint in `eu-central-1`, measured 2026-11-17 |
 
 Containers run without memory limits. Docker rotates each container's stdout at 50 MB
 (`logging.options.max-size`).
@@ -62,9 +60,7 @@ These steps are manual and run once, as root on a fresh server.
    private key as `VM_SSH_PRIVATE_KEY` and the output of `ssh-keyscan 91.99.204.222` as
    `VM_SSH_KNOWN_HOSTS`. Compare the scanned keys with `/etc/ssh/ssh_host_*.pub` on the server
    before saving them, so the workflows never trust a key on first use.
-6. From the server, time a query against the Neon direct endpoint (`psql "$URL" -c '\timing'
-   -c 'select 1'`) and record the result in the table above.
-7. In the GitHub organization settings, let GitHub Actions publish packages. The images are private
+6. In the GitHub organization settings, let GitHub Actions publish packages. The images are private
    GHCR packages, `ghcr.io/useopencompany/opencompany-api` and `ghcr.io/useopencompany/opencompany-runner`.
 
 ## The Kamal configs
@@ -145,8 +141,8 @@ selects them:
 
 Every release, whatever it deploys, first loads the deploy key and opens an SSH tunnel from
 `127.0.0.1:15432` on the CI machine to `127.0.0.1:5432` on the server. The preflight, migrations
-and activation then connect through `PRODUCTION_DATABASE_URL`. While that URL points
-at Neon they connect directly and the tunnel sits idle. It opens even when Postgres is not running.
+and activation then connect through `PRODUCTION_DATABASE_URL`, which signs in as the
+[migration role](#database-roles). The tunnel opens even when Postgres is not running.
 
 A release never runs `kamal setup`, so the accessories keep running. The runner deploy takes longest: the
 old container gets up to 300 seconds to drain after the new one passes its health check.
@@ -245,14 +241,66 @@ To boot it on a new server:
    `bun run infisical:postgres:preflight`.
 2. Run `kamal accessory boot postgres` through Kamal Command. Postgres reads `POSTGRES_PASSWORD` only
    when it creates an empty volume. Later changes need `ALTER ROLE`.
-3. Create the read-only role as `postgres`, then set its password to `POSTGRES_READONLY_PASSWORD` with
-   `\password opencompany_readonly`, which keeps it out of the shell history and the log:
+3. Create the [roles](#database-roles) and the database, then restore or migrate the data.
 
-   ```sql
-   CREATE ROLE opencompany_readonly LOGIN;
-   GRANT pg_read_all_data TO opencompany_readonly;
-   ALTER ROLE opencompany_readonly SET default_transaction_read_only = on;
-   ```
+### Database roles
+
+Each service has its own login, so one can be rotated or revoked without touching the others. None
+of them is the superuser.
+
+| Role | Used by | Access |
+| --- | --- | --- |
+| Migration | releases, through `PRODUCTION_DATABASE_URL` | Owns the database and, by restoring or migrating them, every schema and table |
+| API | `API_DATABASE_URL` | Reads and writes rows in `public` and the product schema (`goat`) |
+| Runner | `RUNNER_DATABASE_URL` | Same as the API |
+| Electric | `/electric`'s `DATABASE_URL` | `REPLICATION`, and inherits the migration role |
+| Read-only | `bun run db:psql:prod` | `SELECT` on `public` and the product schema, in read-only transactions |
+
+Electric manages its own publication, and Postgres lets only a table's owner publish it. Membership
+in the migration role covers that. `REPLICATION` is a role attribute and is never inherited, so
+Electric's role needs it directly.
+
+Run the setup as the superuser. Replace the `<placeholders>`, and set each password with
+`\password <role>`, which keeps it out of the shell history and the log:
+
+```sql
+CREATE ROLE <migration> LOGIN;
+CREATE ROLE <api> LOGIN;
+CREATE ROLE <runner> LOGIN;
+CREATE ROLE <electric> LOGIN REPLICATION INHERIT IN ROLE <migration>;
+CREATE ROLE <readonly> LOGIN;
+ALTER ROLE <readonly> SET default_transaction_read_only = on;
+
+CREATE DATABASE <database> OWNER <migration> TEMPLATE template0 ENCODING 'UTF8' LOCALE 'C.UTF-8';
+\connect <database>
+CREATE EXTENSION vector;
+CREATE EXTENSION pg_trgm;
+```
+
+- The first boot creates an empty database with the image's default locale. Confirm that it is
+  empty and drop it before `CREATE DATABASE`. The locale of an existing database cannot be changed.
+- Install both extensions before restoring or migrating. Only a superuser can create `vector`.
+
+Restore as the migration role with `pg_restore --no-owner --no-acl --no-comments`, or run the
+migrations as it, so that it owns every object. `--no-comments` skips the comments on the two
+extensions, which only their owner can set. Then grant access as the migration role:
+
+```sql
+GRANT USAGE ON SCHEMA public, goat TO <api>, <runner>, <readonly>;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public, goat TO <api>, <runner>;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public, goat TO <api>, <runner>;
+GRANT SELECT ON ALL TABLES IN SCHEMA public, goat TO <readonly>;
+
+ALTER DEFAULT PRIVILEGES IN SCHEMA public, goat
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO <api>, <runner>;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public, goat
+  GRANT USAGE, SELECT ON SEQUENCES TO <api>, <runner>;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public, goat
+  GRANT SELECT ON TABLES TO <readonly>;
+```
+
+Default privileges apply only to objects the migration role creates, so always migrate as that role.
+A migration that adds a schema must grant access to it.
 
 ### Connecting to Postgres
 
@@ -262,7 +310,7 @@ Infisical login.
 
 ```sh
 bun run db:tunnel:prod   # keep open; 127.0.0.1:15432 → the server's 127.0.0.1:5432
-bun run db:psql:prod     # in another terminal, as opencompany_readonly
+bun run db:psql:prod     # in another terminal, as the read-only role
 ```
 
 ## Electric
@@ -271,10 +319,6 @@ Electric is a Kamal accessory of the API: `opencompany-api-electric`, private on
 Docker network, with no published port. It runs an image pinned by digest in
 `apps/api/config/deploy.yml`, stores its shape log in the named volume
 `opencompany-electric-data-v2`, and replicates through the stream `opencompany_hetzner_v2`.
-
-The `v2` volume and stream belong to the Postgres accessory. A deploy leaves the running container on
-`v1` against Neon. Do not reboot Electric before the cutover: that would start `v2` against Neon and
-leave the `v1` slot behind.
 
 `kamal deploy` leaves a running accessory alone. To restart it, run `kamal accessory reboot
 electric`. That causes a brief read-model interruption, which clients retry.
@@ -360,7 +404,7 @@ migrations are additive, so an older image runs on the newer schema; check
   other method, so a successful connection proves the key exchange.
 - Kamal cannot connect if sshd stops allowing TCP forwarding or stops listening on 127.0.0.1.
   The error reads `open failed: administratively prohibited` and `stdio forwarding failed`.
-- One server is a single point of failure, for the database too once it moves. Hetzner backups are
+- One server is a single point of failure, for the database too. Hetzner backups are
   the way back. They run daily and are not point-in-time recovery.
 - Docker restarts a container that exits, not one that is up and failing `/healthz`. Better Stack
   detects unhealthy public endpoints, but recovery still requires an operator or a release.

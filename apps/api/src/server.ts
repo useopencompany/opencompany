@@ -37,9 +37,9 @@ import {
   PostgresChatAttachmentRepository,
   PostgresChatRepository,
 } from "@opencompany/db/chat-repository";
+import { closeDb, initializeDb } from "@opencompany/db/client";
 import { PostgresKnowledgeRepository } from "@opencompany/db/knowledge-repository";
 import { PostgresPluginRepository } from "@opencompany/db/plugin-repository";
-import { createPooledDb } from "@opencompany/db/pool";
 import { PostgresSkillBundleRepository } from "@opencompany/db/skill-bundle-repository";
 import { PostgresTaskRepository } from "@opencompany/db/task-repository";
 import { getWikiAccessForUser } from "@opencompany/db/wiki";
@@ -108,7 +108,8 @@ const logger = createLogger({ service: "opencompany-api", runtime: "server" });
 installBunExceptionReporter({ serviceName: "opencompany-api" });
 const shutdownController = new AbortController();
 
-const database = createPooledDb(resolveApiDatabaseUrl(), { max: resolvePoolMax() });
+// Shared packages default to getDb(), so this one pool serves every query in the process.
+const database = initializeDb(resolveApiDatabaseUrl(), { max: resolvePoolMax() });
 const execute = (query: Parameters<typeof database.db.execute>[0]) => database.db.execute(query);
 const attachmentRepository = new PostgresChatAttachmentRepository(execute);
 const chat = new ChatApplicationService(
@@ -473,7 +474,7 @@ async function close(signal: string) {
   await closeHttpServer(server);
   await notifier.close();
   await presentation?.close();
-  await database.close();
+  await closeDb();
   logger.info("API server stopped", { event: "opencompany.api_stopped", signal });
   await flushObservability();
 }
@@ -496,11 +497,14 @@ process.once("SIGINT", () => handleSignal("SIGINT"));
 process.once("SIGTERM", () => handleSignal("SIGTERM"));
 
 export function resolveApiDatabaseUrl() {
-  const explicit = process.env.API_DATABASE_URL?.trim() ?? process.env.RUNNER_DATABASE_URL?.trim();
+  const explicit = process.env.API_DATABASE_URL?.trim();
   if (explicit) return explicit;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("API_DATABASE_URL is required for the production API database.");
+  }
   const base = process.env.DATABASE_URL?.trim();
   if (!base) throw new Error("API_DATABASE_URL or DATABASE_URL is required.");
-  return base.replace("-pooler.", ".");
+  return base;
 }
 
 function resolvePoolMax() {

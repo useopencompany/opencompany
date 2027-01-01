@@ -1,6 +1,4 @@
 import { decryptJson } from "@opencompany/crypto";
-import { drizzle } from "drizzle-orm/neon-http";
-import { drizzle as drizzleNodePg } from "drizzle-orm/node-postgres";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   applyIntegrationCapabilityMode,
@@ -12,6 +10,7 @@ import {
   refreshIntegrationCredential,
   rotateIntegrationCredential,
 } from "./integrations";
+import { createQueryDb } from "./test-query-db";
 
 describe("connectGitHubUserIntegration", () => {
   afterEach(() => {
@@ -24,7 +23,7 @@ describe("connectGitHubUserIntegration", () => {
     const now = new Date("2026-09-01T12:00:00.000Z");
     const accessTokenExpiresAt = new Date("2026-09-01T20:00:00.000Z");
     const refreshTokenExpiresAt = new Date("2027-03-04T12:00:00.000Z");
-    const query = vi.fn(async (statement: string, _params: unknown[], _options: object) => ({
+    const query = vi.fn(async (statement: string, _params: unknown[]) => ({
       rows: statement.startsWith('insert into "goat"."integrations"')
         ? [["gint_github_user"]]
         : [
@@ -37,7 +36,7 @@ describe("connectGitHubUserIntegration", () => {
             ],
           ],
     }));
-    const db = drizzle(query as never);
+    const db = createQueryDb(query);
 
     await expect(
       connectGitHubUserIntegration({
@@ -103,18 +102,16 @@ describe("refreshIntegrationCredential", () => {
     vi.unstubAllEnvs();
   });
 
-  it("refreshes atomically through the neon-http driver without an interactive transaction", async () => {
+  it("refreshes the credential and integration in one transaction", async () => {
     vi.stubEnv("INTEGRATION_CREDENTIAL_ENCRYPTION_KEY", Buffer.alloc(32, 7).toString("base64"));
     const now = new Date("2026-07-14T09:15:00.000Z");
     const expiresAt = new Date("2026-07-14T10:15:00.000Z");
-    const transaction = vi.fn(async (queries: Promise<unknown>[]) => Promise.all(queries));
-    const query = vi.fn(async (statement: string, _params: unknown[], _options: object) => ({
+    const query = vi.fn(async (statement: string, _params: unknown[]) => ({
       rows: statement.startsWith('insert into "goat"."integration_credentials"')
         ? [["gcred_123", expiresAt.toISOString(), now.toISOString(), now.toISOString(), 1]]
         : [],
     }));
-    const client = Object.assign(query, { transaction });
-    const db = drizzle(client as never);
+    const db = createQueryDb(query);
 
     await expect(
       refreshIntegrationCredential({
@@ -135,10 +132,11 @@ describe("refreshIntegrationCredential", () => {
       encryptionKeyVersion: 1,
     });
 
-    expect(query).toHaveBeenCalledTimes(2);
-    expect(transaction).toHaveBeenCalledOnce();
-    const [insertStatement, insertParams, insertOptions] = query.mock.calls[0]!;
-    const [updateStatement, updateParams, updateOptions] = query.mock.calls[1]!;
+    expect(query).toHaveBeenCalledTimes(4);
+    expect(query.mock.calls[0]![0]).toBe("begin");
+    expect(query.mock.calls[3]![0]).toBe("commit");
+    const [insertStatement, insertParams] = query.mock.calls[1]!;
+    const [updateStatement, updateParams] = query.mock.calls[2]!;
     expect(insertStatement).toContain('insert into "goat"."integration_credentials"');
     expect(insertStatement).toContain("on conflict");
     expect(updateStatement).toContain('update "goat"."integrations"');
@@ -152,18 +150,14 @@ describe("refreshIntegrationCredential", () => {
         now.toISOString(),
       ]),
     );
-    expect(insertOptions).toMatchObject({ arrayMode: true, fullResults: true });
-    expect(updateOptions).toMatchObject({ arrayMode: true, fullResults: true });
   });
 
-  it("rejects when the credential write returns no row", async () => {
+  it("rolls back when the credential write returns no row", async () => {
     vi.stubEnv("INTEGRATION_CREDENTIAL_ENCRYPTION_KEY", Buffer.alloc(32, 7).toString("base64"));
-    const transaction = vi.fn(async (queries: Promise<unknown>[]) => Promise.all(queries));
-    const query = vi.fn(async (_statement: string, _params: unknown[], _options: object) => ({
+    const query = vi.fn(async (_statement: string, _params: unknown[]) => ({
       rows: [],
     }));
-    const client = Object.assign(query, { transaction });
-    const db = drizzle(client as never);
+    const db = createQueryDb(query);
 
     await expect(
       refreshIntegrationCredential({
@@ -176,10 +170,9 @@ describe("refreshIntegrationCredential", () => {
         db,
         now: new Date("2026-07-14T09:15:00.000Z"),
       }),
-    ).rejects.toThrow("Could not refresh opencompany integration credential.");
+    ).rejects.toThrow("Could not persist opencompany integration credential.");
 
-    expect(query).toHaveBeenCalledTimes(2);
-    expect(transaction).toHaveBeenCalledOnce();
+    expect(query.mock.calls.at(-1)![0]).toBe("rollback");
   });
 });
 
@@ -189,10 +182,10 @@ describe("integration credential refresh leases", () => {
   });
 
   it("claims one expired OAuth rotation by its current rotation timestamp", async () => {
-    const query = vi.fn(async (_statement: string, _params: unknown[], _options: object) => ({
+    const query = vi.fn(async (_statement: string, _params: unknown[]) => ({
       rows: [["gcred_123"]],
     }));
-    const db = drizzle(query as never);
+    const db = createQueryDb(query);
     const lastRotatedAt = new Date("2026-09-01T11:00:00.000Z");
     const now = new Date("2026-09-01T12:00:00.000Z");
     const leaseUntil = new Date("2026-09-01T12:00:30.000Z");
@@ -235,12 +228,12 @@ describe("integration credential refresh leases", () => {
     const previousRotation = new Date("2026-09-01T11:00:00.000Z");
     const leaseUntil = new Date("2026-09-01T12:00:30.000Z");
     const expiresAt = new Date("2026-09-01T20:00:00.000Z");
-    const query = vi.fn(async (statement: string, _params: unknown[], _options: object) => ({
+    const query = vi.fn(async (statement: string, _params: unknown[]) => ({
       rows: statement.startsWith('update "goat"."integration_credentials"')
         ? [["gcred_123", expiresAt.toISOString(), now.toISOString(), now.toISOString(), 1]]
         : [],
     }));
-    const db = drizzle(query as never);
+    const db = createQueryDb(query);
 
     await expect(
       rotateIntegrationCredential({
@@ -284,16 +277,14 @@ describe("connectSlackBotIntegration", () => {
     const encryptionKey = Buffer.alloc(32, 7);
     vi.stubEnv("INTEGRATION_CREDENTIAL_ENCRYPTION_KEY", encryptionKey.toString("base64"));
     const now = new Date("2026-07-16T10:00:00.000Z");
-    const transaction = vi.fn(async (queries: Promise<unknown>[]) => Promise.all(queries));
-    const query = vi.fn(async (statement: string, _params: unknown[], _options: object) => ({
+    const query = vi.fn(async (statement: string, _params: unknown[]) => ({
       rows: statement.startsWith('select "id", "user_workos_id" from "goat"."integrations"')
         ? [["gint_existing", "user_original"]]
         : statement.startsWith('insert into "goat"."integrations"')
           ? [["gint_existing"]]
           : [["gcred_123", null, now.toISOString(), now.toISOString(), 1]],
     }));
-    const client = Object.assign(query, { transaction });
-    const db = drizzle(client as never);
+    const db = createQueryDb(query);
 
     await expect(
       connectSlackBotIntegration({
@@ -309,8 +300,6 @@ describe("connectSlackBotIntegration", () => {
       }),
     ).resolves.toEqual({ integrationId: "gint_existing" });
 
-    expect(query).toHaveBeenCalledTimes(3);
-    expect(transaction).toHaveBeenCalledOnce();
     const integrationCall = query.mock.calls.find(([statement]) =>
       statement.startsWith('insert into "goat"."integrations"'),
     );
@@ -361,29 +350,24 @@ describe("connectSlackBotIntegration", () => {
     });
   });
 
-  it("falls back to an interactive transaction on drivers without a batch API", async () => {
+  it("commits a new integration and its credential in one transaction", async () => {
     vi.stubEnv("INTEGRATION_CREDENTIAL_ENCRYPTION_KEY", Buffer.alloc(32, 7).toString("base64"));
     const now = new Date("2026-08-13T09:00:00.000Z");
     const statements: string[] = [];
-    // node-postgres client shape: drizzle's pooled session drives BEGIN/COMMIT
-    // through client.query, unlike neon-http's batch endpoint.
-    const query = vi.fn(
-      async (config: string | { text: string }, _params?: unknown[], _options?: object) => {
-        const text = typeof config === "string" ? config : config.text;
-        statements.push(text);
-        if (text.startsWith('select "id", "user_workos_id" from "goat"."integrations"')) {
-          return { rows: [] };
-        }
-        if (text.startsWith('insert into "goat"."integrations"')) {
-          return { rows: [["gint_bot_new"]] };
-        }
-        if (text.startsWith('insert into "goat"."integration_credentials"')) {
-          return { rows: [["gcred_bot", null, now.toISOString(), now.toISOString(), 1]] };
-        }
+    const query = vi.fn(async (text: string) => {
+      statements.push(text);
+      if (text.startsWith('select "id", "user_workos_id" from "goat"."integrations"')) {
         return { rows: [] };
-      },
-    );
-    const db = drizzleNodePg({ query } as never);
+      }
+      if (text.startsWith('insert into "goat"."integrations"')) {
+        return { rows: [["gint_bot_new"]] };
+      }
+      if (text.startsWith('insert into "goat"."integration_credentials"')) {
+        return { rows: [["gcred_bot", null, now.toISOString(), now.toISOString(), 1]] };
+      }
+      return { rows: [] };
+    });
+    const db = createQueryDb(query);
 
     await expect(
       connectSlackBotIntegration({
@@ -399,7 +383,6 @@ describe("connectSlackBotIntegration", () => {
       }),
     ).resolves.toEqual({ integrationId: "gint_bot_new" });
 
-    // Both writes must sit inside one interactive transaction.
     const begin = statements.findIndex((text) => text === "begin");
     const commit = statements.findIndex((text) => text === "commit");
     const integrationInsert = statements.findIndex((text) =>
@@ -420,7 +403,7 @@ describe("connectSlackBotIntegration", () => {
 
 describe("disconnectPersonalIntegration", () => {
   it("reports a deletion for both drizzle execute result shapes", async () => {
-    // node-postgres pooled drizzle returns { rows }; neon-http returns arrays.
+    // node-postgres drizzle returns { rows }; other injected executors return arrays.
     const pooled = { execute: vi.fn(async () => ({ rows: [{ id: "gint_1" }] })) };
     await expect(
       disconnectPersonalIntegration({

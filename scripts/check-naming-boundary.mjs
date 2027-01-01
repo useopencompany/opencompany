@@ -29,11 +29,12 @@ const allowedStandaloneFiles = new Set([
 // merge. Comparing with origin/main plus a PR-specific delta makes the check
 // self-invalidating once origin/main advances to that merged tree.
 const protectedCompatibilityTokens = [
-  // 870 = 1185 - the goat_brain_*, goat_gmail_message_events, goat_linear_issue_events,
+  // 867 = 1185 - the goat_brain_*, goat_gmail_message_events, goat_linear_issue_events,
   // goat_hubspot_object_events, goat_attio_object_events, goat_slack_message_events,
   // goat_github_pull_request_events, goat_fathom_* and goat_google_drive_* identifiers that left
-  // with the legacy Brain and its ingestion spine (drizzle/0304_retire_legacy_brain.sql).
-  ["physical and stored quoted goat_* identifiers", /["'`]goat_[a-z0-9_]*["'`]/gu, 870],
+  // with the legacy Brain and its ingestion spine (drizzle/0304_retire_legacy_brain.sql), and the
+  // workspace ids in the retired Neon HTTP batch test.
+  ["physical and stored quoted goat_* identifiers", /["'`]goat_[a-z0-9_]*["'`]/gu, 867],
   // Includes the composer's remembered reasoning-effort and per-engine model storage keys. 26 = 28
   // minus the OTLP exporter's service-name default and its Next.js registration call.
   ["quoted sandbox runtime roots", /["'`]opencompany-goat[a-z0-9_./${}:*-]*["'`]/gu, 26],

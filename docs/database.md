@@ -2,8 +2,9 @@
 
 opencompany uses Postgres and Drizzle. Local development runs Postgres in Docker for each worktree
 and branch; production releases use `PRODUCTION_DATABASE_URL` only inside the release
-workflow. Production runs on Neon until it moves to the [Postgres accessory](hosting.md#postgres).
-`bun run db:tunnel:prod` and `bun run db:psql:prod` open a read-only session on the accessory.
+workflow. Production runs on the [Postgres accessory](hosting.md#postgres), where each service has
+its own [role](hosting.md#database-roles). `bun run db:tunnel:prod` and `bun run db:psql:prod` open
+a read-only session.
 
 ## Schema modules
 
@@ -27,7 +28,11 @@ volumes and loopback-only ports. Data survives restarts and rerunning setup.
 
 Setup writes the addresses to `.env.local`: `DATABASE_URL`, `API_DATABASE_URL`,
 `RUNNER_DATABASE_URL`, and `ELECTRIC_URL`, all on `127.0.0.1`. Electric itself reaches Postgres
-over the Compose network. `bun run dev` starts the recorded database if it is stopped, and replaces
+over the Compose network. The API and runner each keep one node-postgres pool, which also serves
+shared packages through `getDb()`. Both need a direct connection: `API_DATABASE_URL` and
+`RUNNER_DATABASE_URL` are required in production. The web app has no database access.
+
+`bun run dev` starts the recorded database if it is stopped, and replaces
 any hosted database or Electric values inherited from Infisical. It refuses to start with a
 database that belongs to another worktree or branch, for example after `.env.local` was copied.
 
