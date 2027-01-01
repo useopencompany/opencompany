@@ -1,8 +1,14 @@
-import type { ChatMessageAttachment } from "@opencompany/agent/chat-attachment-formats";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ChatMessageAttachment } from "./chat-attachment-formats";
+import {
+  compileWorkflowHarnessSpec,
+  createTaskFromWorkflow as createSharedTaskFromWorkflow,
+  extractWorkflowSkillMentionRefs,
+  resolveWorkflowStepSelection,
+} from "./workflow-tasks";
 
 const mocks = vi.hoisted(() => ({
-  createTaskForUser: vi.fn(),
+  createTask: vi.fn(),
   isClaudeCodeConnectedForUser: vi.fn(),
   isCodexConnectedForUser: vi.fn(),
   getAvailableHarnessTools: vi.fn(),
@@ -10,27 +16,18 @@ const mocks = vi.hoisted(() => ({
   resolveWorkflowMention: vi.fn(),
 }));
 
-vi.mock("@/lib/tasks", () => ({ createTaskForUser: mocks.createTaskForUser }));
-vi.mock("@/lib/claude-code-auth", () => ({
-  isClaudeCodeConnectedForUser: mocks.isClaudeCodeConnectedForUser,
-}));
-vi.mock("@/lib/codex-auth", () => ({
-  isCodexConnectedForUser: mocks.isCodexConnectedForUser,
-}));
-vi.mock("@/lib/integrations/google-data", () => ({
-  getAvailableHarnessTools: mocks.getAvailableHarnessTools,
-}));
-vi.mock("@/lib/skills", () => ({ resolveSkillMentions: mocks.resolveSkillMentions }));
-vi.mock("@/lib/workflows", () => ({
-  resolveWorkflowMention: mocks.resolveWorkflowMention,
-  WorkflowMentionError: class WorkflowMentionError extends Error {},
-}));
-const {
-  compileWorkflowHarnessSpec,
-  createTaskFromWorkflow,
-  extractWorkflowSkillMentionRefs,
-  resolveWorkflowStepSelection,
-} = await import("@/lib/workflow-tasks");
+function createTaskFromWorkflow(input: Parameters<typeof createSharedTaskFromWorkflow>[0]) {
+  return createSharedTaskFromWorkflow(input, {
+    createTask: mocks.createTask,
+    resolveWorkflow: mocks.resolveWorkflowMention,
+    preparation: {
+      isCodexConnected: mocks.isCodexConnectedForUser,
+      isClaudeCodeConnected: mocks.isClaudeCodeConnectedForUser,
+      resolveSkills: mocks.resolveSkillMentions,
+      getAvailableTools: mocks.getAvailableHarnessTools,
+    },
+  });
+}
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -426,7 +423,7 @@ describe("createTaskFromWorkflow", () => {
     ).rejects.toThrow(/uses Codex/);
 
     expect(mocks.isCodexConnectedForUser).toHaveBeenCalledWith("user_1");
-    expect(mocks.createTaskForUser).not.toHaveBeenCalled();
+    expect(mocks.createTask).not.toHaveBeenCalled();
   });
 
   it("requires Claude Code connectivity when any workflow step uses Claude Code", async () => {
@@ -461,7 +458,7 @@ describe("createTaskFromWorkflow", () => {
     ).rejects.toThrow(/uses Claude Code/);
 
     expect(mocks.isClaudeCodeConnectedForUser).toHaveBeenCalledWith("user_1");
-    expect(mocks.createTaskForUser).not.toHaveBeenCalled();
+    expect(mocks.createTask).not.toHaveBeenCalled();
   });
 
   it("resolves workflow and invocation skills once and queues step zero's model", async () => {
@@ -507,7 +504,7 @@ describe("createTaskFromWorkflow", () => {
         instructions: "Polish elevation styles.",
       },
     ]);
-    mocks.createTaskForUser.mockResolvedValue({ id: "task_1" });
+    mocks.createTask.mockResolvedValue({ id: "task_1" });
 
     await createTaskFromWorkflow({
       userWorkosId: "user_1",
@@ -529,7 +526,7 @@ describe("createTaskFromWorkflow", () => {
         { id: "smooth-shadow-ring" },
       ],
     });
-    expect(mocks.createTaskForUser).toHaveBeenCalledWith(
+    expect(mocks.createTask).toHaveBeenCalledWith(
       expect.objectContaining({
         model: "moonshotai/kimi-k2.6",
         workflowId: "mixed-workflow",
@@ -586,7 +583,7 @@ describe("createTaskFromWorkflow", () => {
         scope: "personal",
       },
     ]);
-    mocks.createTaskForUser.mockResolvedValue({ id: "task_1" });
+    mocks.createTask.mockResolvedValue({ id: "task_1" });
 
     await createTaskFromWorkflow({
       userWorkosId: "user_1",
@@ -600,7 +597,7 @@ describe("createTaskFromWorkflow", () => {
       userId: "user_1",
       mentions: [{ id: "private-notes" }],
     });
-    expect(mocks.createTaskForUser).toHaveBeenCalledWith(
+    expect(mocks.createTask).toHaveBeenCalledWith(
       expect.objectContaining({
         harnessSpec: expect.objectContaining({
           workflow: expect.objectContaining({ skillAccess: "actor" }),

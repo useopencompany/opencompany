@@ -13,7 +13,6 @@ import { parseEnv, removeEnvKeys, writeEnvValues } from "./env-file.mjs";
 const REPO_ROOT = realpathSync(join(dirname(fileURLToPath(import.meta.url)), "../.."));
 const COMPOSE_FILE = join(REPO_ROOT, "compose.yaml");
 const ENV_PATH = join(REPO_ROOT, ".env.local");
-const WEB_ENV_PATH = join(REPO_ROOT, "apps/web/.env.local");
 const OVERRIDE_ENV_PATH = join(REPO_ROOT, ".env.override.local");
 
 export const LOCAL_DATABASE_KEY = "OPENCOMPANY_LOCAL_DATABASE";
@@ -139,7 +138,7 @@ export function recordedDatabase({
   );
 }
 
-/** Starts the database, reusing its volumes and ports, and points local env files at it. */
+/** Starts the database, reusing its volumes and ports, and points .env.local at it. */
 export async function startLocalDatabase(identity = currentIdentity()) {
   assertNoDatabaseOverrides();
   const databases = listLocalDatabases();
@@ -153,9 +152,6 @@ export async function startLocalDatabase(identity = currentIdentity()) {
     chmodSync(ENV_PATH, 0o600);
   }
   writeEnvValues(ENV_PATH, environment);
-  if (existsSync(WEB_ENV_PATH)) {
-    writeEnvValues(WEB_ENV_PATH, { DATABASE_URL: environment.DATABASE_URL });
-  }
   return { ...identity, ...ports, environment };
 }
 
@@ -179,7 +175,6 @@ export function deleteLocalDatabase(database, { docker = runDocker } = {}) {
   compose(database.project, ["down", "--volumes"], composeEnvironment(database));
   if (parseEnv(ENV_PATH)[LOCAL_DATABASE_KEY] === database.project) {
     removeEnvKeys(ENV_PATH, LOCAL_DATABASE_ENV_KEYS);
-    removeEnvKeys(WEB_ENV_PATH, ["DATABASE_URL"]);
   }
 }
 

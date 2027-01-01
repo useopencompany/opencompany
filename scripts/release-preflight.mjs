@@ -11,10 +11,6 @@ const groups = {
   web: {
     label: "Vercel web app",
     required: [
-      // AppShell still composes shared integration-state readers that
-      // resolve through @opencompany/db. Keep this required until #1243's
-      // suspect is removed from the web runtime.
-      "DATABASE_URL",
       "WORKOS_CLIENT_ID",
       "WORKOS_API_KEY",
       "WORKOS_COOKIE_PASSWORD",
@@ -192,6 +188,11 @@ const groups = {
     label: "Electric sync service",
     // The storage dir and stream ID are clear values in apps/api/config/deploy.yml.
     required: ["DATABASE_URL", "ELECTRIC_SECRET"],
+    optional: [],
+  },
+  postgres: {
+    label: "Postgres accessory",
+    required: ["POSTGRES_PASSWORD", "POSTGRES_READONLY_PASSWORD"],
     optional: [],
   },
   runner: {

@@ -233,6 +233,27 @@ test("production Kamal command input never executes through a shell", async () =
   assert.doesNotMatch(workflow, /bash -c/u);
 });
 
+test("only commands that create the Postgres container load its password", async () => {
+  const workflow = await readFile(kamalCommandWorkflowUrl, "utf8");
+  const start = workflow.indexOf("- name: Fetch Postgres secrets from Infisical");
+  const step = workflow.slice(start, workflow.indexOf("\n      - name:", start));
+
+  assert.notEqual(start, -1);
+  assert.match(step, /secret-path: \/postgres/u);
+  assert.match(step, /if: \$\{\{ inputs\.app == 'api' && \(/u);
+  assert.deepEqual(
+    [...step.matchAll(/startsWith\(inputs\.command, '([^']+)'\)/gu)].map((match) => match[1]),
+    [
+      "kamal accessory boot postgres",
+      "kamal accessory boot all",
+      "kamal accessory reboot postgres",
+      "kamal accessory reboot all",
+    ],
+  );
+  assert.equal(workflow.match(/secret-path: \/postgres/gu)?.length, 1);
+  assert.doesNotMatch(await readFile(releaseWorkflowUrl, "utf8"), /secret-path: \/postgres/u);
+});
+
 test("runner certificate issuance keeps the lego binary separate from its data directory", async () => {
   const workflow = await readFile(runnerCertificateWorkflowUrl, "utf8");
 

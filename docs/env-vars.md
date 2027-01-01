@@ -29,12 +29,12 @@ provider-ingress secrets belong in `/api`; runner execution secrets belong in `/
 mirror an API-owned secret into `/web` unless a current thin relay actually consumes it.
 
 The names-only production audit is recorded in [#1243](https://github.com/useopencompany/opencompany/issues/1243).
-Two web exceptions remain deliberately classified as suspects rather than prune candidates:
+One web exception remains deliberately classified as a suspect rather than a prune candidate:
 `BLOB_READ_WRITE_TOKEN` backs the cached-client blob upload adapter. The runner also uses its
 `/runner` value for private, bounded durable Plugin data archives; it never places that token in a
-Plugin process environment. `DATABASE_URL` is still reached indirectly by `AppShell`
-integration-state loaders composed from shared packages. The latter violates the intended
-pure-client boundary and must be removed from code before the web database value can be deleted.
+Plugin process environment. Web has no database access and does not need `DATABASE_URL`: the shell
+reads integration states from `GET /v1/integration-states`. Keep the existing value until web
+rollback to a release that still read it is no longer needed.
 
 ## Required groups
 
@@ -61,6 +61,8 @@ contracts include:
   values in `apps/api/config/deploy.yml`. `DATABASE_URL` must not use Neon's pooled hostname. Keep
   the stream ID and disk contents paired; changing either requires the recovery procedure in
   [Electric read models](./electric-sync.md).
+- Postgres: `POSTGRES_PASSWORD` and `POSTGRES_READONLY_PASSWORD` in `prod` `/postgres`, for the
+  [Postgres accessory](./hosting.md#postgres). Application containers never receive them.
 - Runner: database, internal/stream tokens, `OPENCOMPANY_API_ORIGIN` and `API_INTERNAL_TOKEN` for
   the internal wiki command endpoint (agent wiki writes cross the canonical API, never the wiki
   database directly), opencompany origin, allowed origins, integration encryption, an explicitly
@@ -70,7 +72,8 @@ contracts include:
   browser tools running outside Vercel,
   GitHub/Google/X integration credentials, opencompany PostHog, Redis values, and
   `RUNNER_PUBLIC_URL`; capability controls and provider-specific tuning remain optional.
-- Release: production DB URL, Vercel credentials and project IDs (including
+- Release: production DB URL (`127.0.0.1:15432` through the release's SSH tunnel once it points at the
+  Postgres accessory), Vercel credentials and project IDs (including
   `DOCS_VERCEL_PROJECT_ID`), opencompany/API/runner URLs, the Hetzner server's SSH key and known
   hosts (`VM_SSH_PRIVATE_KEY`, `VM_SSH_KNOWN_HOSTS`), and `VERCEL_DNS_API_TOKEN` for the runner
   certificate's DNS challenge.
@@ -245,13 +248,14 @@ incomplete. Configuration presence does not establish provider account eligibili
 
 ## Local generated values
 
-`bun run setup` writes branch-specific `DATABASE_URL`, the local API listener/origin and browser
+`bun run setup` writes the local `DATABASE_URL`, `API_DATABASE_URL`, and `RUNNER_DATABASE_URL`, the local API listener/origin and browser
 allowlist, web ports/origins, runner tokens, a workspace-specific `RUNNER_SANDBOX_NAMESPACE`, and
 Electric configuration to `.env.local`. It mirrors
 only the web auth/proxy/compatibility and observability subset into `apps/web/.env.local`;
 API/runner provider credentials are not copied into that app-local file.
-Do not put branch database URLs or generated local tokens in Infisical. `.env.override.local` may
-override a developer's generated values and remains gitignored.
+Do not put local database URLs or generated local tokens in Infisical. `.env.override.local` may
+override a developer's other generated values and remains gitignored; setup rejects database and
+Electric overrides.
 
 ## Adding or removing a variable
 

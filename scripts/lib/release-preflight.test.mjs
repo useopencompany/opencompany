@@ -28,7 +28,6 @@ test("production preflight follows the deployed runtime boundaries", async () =>
   );
 
   assertIncludes(groups.web.required, [
-    "DATABASE_URL",
     "BLOB_READ_WRITE_TOKEN",
     "OPENCOMPANY_DESKTOP_AUTH_SECRET",
     "BETTER_STACK_ERRORS_DSN",
@@ -41,6 +40,7 @@ test("production preflight follows the deployed runtime boundaries", async () =>
   assertExcludes(
     [...groups.web.required, ...groups.web.optional],
     [
+      "DATABASE_URL",
       "OPENCOMPANY_AUTHKIT_DOMAIN",
       "OPENCOMPANY_STRIPE_API_KEY",
       "OPENCOMPANY_STRIPE_CHECKOUT_ENABLED",
@@ -143,7 +143,7 @@ test("each Kamal config ships the keys its preflight group checks", async () => 
   assert.deepEqual(sorted(api.secret), sorted(groupKeys(groups.api)));
   assert.deepEqual(
     sorted(api.secretsFile),
-    sorted([...DEPLOY_ONLY_KEYS, "ELECTRIC_DATABASE_URL", ...api.secret]),
+    sorted([...DEPLOY_ONLY_KEYS, "ELECTRIC_DATABASE_URL", "POSTGRES_PASSWORD", ...api.secret]),
   );
 
   assert.deepEqual(
@@ -183,9 +183,36 @@ test("each Kamal config ships the keys its preflight group checks", async () => 
   );
   assert.deepEqual(electric.env.clear, {
     ELECTRIC_STORAGE_DIR: "/var/electric",
-    ELECTRIC_REPLICATION_STREAM_ID: "opencompany_hetzner_v1",
+    ELECTRIC_REPLICATION_STREAM_ID: "opencompany_hetzner_v2",
   });
+  assert.deepEqual(electric.volumes, ["opencompany-electric-data-v2:/var/electric"]);
   assert.match(electric.image, /^docker\.io\/electricsql\/electric@sha256:[a-f0-9]{64}$/u);
+});
+
+test("the Postgres accessory keeps its data volume, loopback port and logical WAL", async () => {
+  const { postgres } = (await readKamalApp("api")).accessories;
+
+  assert.equal(
+    postgres.image,
+    "pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061",
+  );
+  assert.deepEqual(postgres.volumes, ["opencompany-postgres-data:/var/lib/postgresql/data"]);
+  assert.equal(postgres.port, "127.0.0.1:5432:5432");
+  assert.equal(
+    postgres.cmd,
+    "postgres -c wal_level=logical -c max_slot_wal_keep_size=4GB -c max_connections=180",
+  );
+  assert.deepEqual(postgres.env, {
+    clear: { POSTGRES_USER: "postgres", POSTGRES_DB: "opencompany" },
+    secret: ["POSTGRES_PASSWORD"],
+  });
+
+  const verify = await readFile(
+    new URL("../../.github/workflows/verify.yml", import.meta.url),
+    "utf8",
+  );
+  assert.ok(verify.includes(`POSTGRES_IMAGE: ${postgres.image}\n`), "CI must test this image");
+  assert.ok(verify.includes(`"$POSTGRES_IMAGE" ${postgres.cmd}\n`), "CI must test these flags");
 });
 
 function readGroups(source) {

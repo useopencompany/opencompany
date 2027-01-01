@@ -23,14 +23,14 @@ Local setup starts Electric next to Postgres for each worktree and branch, and w
 for the local API. It runs without a secret because its port is published only on loopback. Run
 `bun run db:logs` to follow its logs; see [local databases](database.md#local-databases). Hosted API
 uses either `ELECTRIC_URL` plus `ELECTRIC_TOKEN`, or Electric Cloud source credentials. Electric must
-connect to a direct, non-pooled Postgres endpoint with logical replication enabled.
+connect directly, never through a pooler, to a Postgres with logical replication enabled.
 
 ## Production self-hosting
 
 Production Electric is a Kamal accessory of the API, `opencompany-api-electric`, on the private
 `kamal` Docker network of the Hetzner server. It runs the image digest pinned in
-`apps/api/config/deploy.yml`, keeps its shape log in the named volume `opencompany-electric-data` at
-`/var/electric`, and replicates through the `opencompany_hetzner_v1` stream. Infisical prod
+`apps/api/config/deploy.yml`, keeps its shape log in the named volume `opencompany-electric-data-v2` at
+`/var/electric`, and replicates through the `opencompany_hetzner_v2` stream. Infisical prod
 `/electric` owns `DATABASE_URL` and `ELECTRIC_SECRET`. The API reaches it through
 `ELECTRIC_URL=http://opencompany-api-electric:3000` in the API's Kamal config and shares the same
 `ELECTRIC_SECRET`. Prod `/api` also holds `ELECTRIC_AUTH_MODE=self-hosted` and
@@ -43,8 +43,8 @@ the corresponding publication/slot independently. A deliberate rebuild must star
 stream ID and empty disk, then warm and validate shapes before traffic moves.
 
 Electric names its slot `electric_slot_<stream id>` and its publication
-`electric_publication_<stream id>`. Neon keeps WAL for an inactive slot, so drop a retired stream's
-pair on the direct endpoint with the `/electric` URL:
+`electric_publication_<stream id>`. An inactive slot holds WAL, up to 4 GB on the Postgres accessory,
+so drop a retired stream's pair on the database it used:
 
 ```sql
 SELECT pg_drop_replication_slot('electric_slot_<old stream id>');

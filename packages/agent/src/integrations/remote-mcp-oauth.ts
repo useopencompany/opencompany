@@ -76,9 +76,10 @@ export function createRemoteMcpIntegration<const TProvider extends IntegrationPr
 
   async function getState(
     identity: string | { userWorkosId: string; workspaceId?: string },
+    db?: DbLike,
   ): Promise<RemoteMcpProviderState<TProvider>> {
     const binding = normalizedIdentity(identity);
-    const row = await loadBoundIntegration(binding);
+    const row = await loadBoundIntegration(binding, db);
 
     if (!row || row.status === "disconnected") {
       return {
@@ -145,7 +146,10 @@ export function createRemoteMcpIntegration<const TProvider extends IntegrationPr
     };
   }
 
-  async function loadBoundIntegration(input: { userWorkosId: string; workspaceId?: string }) {
+  async function loadBoundIntegration(
+    input: { userWorkosId: string; workspaceId?: string },
+    db: DbLike = getDb(),
+  ) {
     const selection = {
       id: integrations.id,
       userWorkosId: integrations.userWorkosId,
@@ -155,7 +159,7 @@ export function createRemoteMcpIntegration<const TProvider extends IntegrationPr
       capabilityModes: integrations.capabilityModes,
       toolModes: integrations.toolModes,
     } as const;
-    const [personal] = await getDb()
+    const [personal] = await db
       .select(selection)
       .from(integrations)
       .where(

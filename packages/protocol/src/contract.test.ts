@@ -315,6 +315,7 @@ describe("v1 protocol contract", () => {
       "/v1/integration-accounts/convex-events",
       "/v1/integration-accounts/render",
       "/v1/integration-accounts/stripe",
+      "/v1/integration-states",
       "/v1/integration-accounts",
       "/v1/workspace/slack-provisioning",
       "/v1/workspace/slack-provisioning/start",

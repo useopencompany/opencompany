@@ -1,6 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { findRuntimeDatabaseImports } from "./lib/web-runtime-imports.mjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const webRoot = path.join(repositoryRoot, "apps/web");
@@ -44,6 +45,14 @@ for (const [boundary, files] of Object.entries(forbidden)) {
   failed = true;
   console.error(`Web domain boundary contains forbidden ${boundary} callers:`);
   for (const file of files) console.error(`  + ${file}`);
+}
+
+// The direct-import rule cannot see a shared package that opens the database on web's behalf.
+const runtimeDatabaseImports = findRuntimeDatabaseImports(repositoryRoot);
+if (runtimeDatabaseImports.length > 0) {
+  failed = true;
+  console.error("Web runtime reaches the database through:");
+  for (const chain of runtimeDatabaseImports) console.error(`  + ${chain.join(" -> ")}`);
 }
 
 if (failed) {

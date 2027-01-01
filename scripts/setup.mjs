@@ -270,7 +270,6 @@ const WEB_LOCAL_ENV_KEYS = [
   DESKTOP_AUTH_SECRET_ENV,
   "OPENCOMPANY_PORT",
   "OPENCOMPANY_HTTPS_PORT",
-  "DATABASE_URL",
   "WORKOS_CLIENT_ID",
   "WORKOS_API_KEY",
   "WORKOS_COOKIE_PASSWORD",
@@ -682,6 +681,8 @@ async function ensureWebEnvFile() {
   }
 
   writeEnvValues(WEB_ENV_PATH, values);
+  // The web app has no database access; earlier versions of setup copied the URL here.
+  removeEnvKeys(WEB_ENV_PATH, ["DATABASE_URL"]);
   chmodSync(WEB_ENV_PATH, 0o600);
   ok(`Updated ${WEB_ENV_PATH} with web-local auth/proxy/compatibility/observability env`);
 }

@@ -60,8 +60,11 @@ export function isSlackIntegrationConfigured() {
   return SLACK_INTEGRATION_ENVS.every((name) => Boolean(process.env[name]?.trim()));
 }
 
-export async function getSlackIntegrationState(userWorkosId: string): Promise<SlackProviderState> {
-  const row = await loadSlackIntegration({ userWorkosId });
+export async function getSlackIntegrationState(
+  userWorkosId: string,
+  db?: DbLike,
+): Promise<SlackProviderState> {
+  const row = await loadSlackIntegration({ userWorkosId, db });
 
   if (!row || row.status === "disconnected") {
     return {
