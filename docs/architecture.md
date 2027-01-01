@@ -31,7 +31,7 @@ The detailed product flow is maintained in
 | Presentation | Next.js, React | product UI and browser-authentication shell |
 | Product API | Bun, Hono | authenticated `/v1` resources, provider ingress, SSE, OpenAPI, and read models |
 | Durable execution | Bun, Fastify | workers, sandboxes, recovery, and internal transports |
-| Database | Neon Postgres, Drizzle | branch-isolated state and checked-in migrations |
+| Database | Postgres, Drizzle | durable product state and checked-in migrations |
 | Live data | Electric, TanStack DB | authorized API-owned read models |
 | Authentication | WorkOS AuthKit | browser sessions and API identity |
 | Models | Vercel AI Gateway, AI SDK | runner model access and API-owned Auto routing |

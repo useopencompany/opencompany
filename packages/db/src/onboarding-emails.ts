@@ -25,7 +25,7 @@ export const ONBOARDING_EMAIL_SEQUENCE: Array<{
 // the sweep marks them `failed` once here.
 export const MAX_ONBOARDING_EMAIL_ATTEMPTS = 6;
 
-// The web client is neon-http (no interactive transactions), so the claim is a
+// The claim is a
 // single-statement CTE — the same atomic-claim shape as the credit ledger. A
 // row is claimed by flipping `pending` -> `sending` and bumping `attempts`;
 // SKIP LOCKED lets concurrent sweeps (the hourly cron plus the inline send at

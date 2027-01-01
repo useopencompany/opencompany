@@ -462,9 +462,6 @@ export async function moveWikiNode(
   },
   db: DbClient = getDb(),
 ): Promise<WikiMoveResult> {
-  if (!supportsInteractiveTransactions(db)) {
-    throw new WikiError("Moving a wiki node requires a transactional database connection.");
-  }
   return db.transaction((tx: DbClient) => moveWikiNodeInDb(input, tx));
 }
 
@@ -626,9 +623,6 @@ export async function renameWikiNode(
   },
   db: DbClient = getDb(),
 ): Promise<{ node: WikiPage; txids: number[] }> {
-  if (!supportsInteractiveTransactions(db)) {
-    throw new WikiError("Renaming a wiki node requires a transactional database connection.");
-  }
   return db.transaction(async (tx: DbClient) => {
     const node = await nodeById(tx, input.scope, input.id);
     if (!node) throw new WikiError("Wiki node not found.");
@@ -1176,12 +1170,6 @@ function rewriteMovedTargets(text: string, fromPath: string, toPath: string): st
     const moved = movedWikiPath(target, fromPath, toPath);
     return moved === target ? null : moved;
   });
-}
-
-function supportsInteractiveTransactions(db: DbClient): boolean {
-  // neon-http exposes only fixed query batches, not the interactive transaction
-  // required to discover and rewrite referrers atomically.
-  return typeof db.transaction === "function" && !("batch" in db);
 }
 
 function isUniqueViolation(error: unknown): boolean {

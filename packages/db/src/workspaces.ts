@@ -204,30 +204,13 @@ export async function createWorkspaceForUser(
     isDefault: true,
     createdByWorkosId: input.userWorkosId,
   };
-  let workspace: Workspace | undefined;
-
-  // neon-http exposes transactional batches but no interactive transactions;
-  // the canonical API's node-postgres client exposes the inverse surface.
-  if ("batch" in db) {
-    const [workspaceRows] = await db.batch([
-      db.insert(workspaces).values(workspaceValues).returning(),
-      db.insert(workspaceMembers).values(membershipValues),
-      db.insert(wikis).values(defaultWikiValues),
-    ]);
-    workspace = workspaceRows[0];
-  } else {
-    workspace = await db.transaction(async (tx: DbClient) => {
-      const [workspace] = await tx.insert(workspaces).values(workspaceValues).returning();
-      await tx.insert(workspaceMembers).values(membershipValues);
-      await tx.insert(wikis).values(defaultWikiValues);
-      if (!workspace) {
-        throw new Error("Could not persist the opencompany workspace.");
-      }
-      return workspace;
-    });
-  }
-
-  if (!workspace) throw new Error("Could not persist the opencompany workspace.");
+  const workspace: Workspace = await db.transaction(async (tx: DbClient) => {
+    const [workspace] = await tx.insert(workspaces).values(workspaceValues).returning();
+    await tx.insert(workspaceMembers).values(membershipValues);
+    await tx.insert(wikis).values(defaultWikiValues);
+    if (!workspace) throw new Error("Could not persist the opencompany workspace.");
+    return workspace;
+  });
 
   // Monthly-allowance writes are idempotent and deliberately non-blocking: a
   // billing outage must not turn a successfully created organization into a

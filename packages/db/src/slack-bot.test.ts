@@ -1,13 +1,13 @@
-import { drizzle } from "drizzle-orm/neon-http";
 import { describe, expect, it, vi } from "vitest";
 import { claimSlackBotEvent, getSlackBotThreadParticipation } from "./slack-bot";
+import { createQueryDb } from "./test-query-db";
 
 describe("claimSlackBotEvent", () => {
   it("claims a new event with a lease that only stale unfinished deliveries can replace", async () => {
-    const query = vi.fn(async (_statement: string, _params: unknown[], _options: object) => ({
+    const query = vi.fn(async (_statement: string, _params: unknown[]) => ({
       rows: [["Ev123"]],
     }));
-    const db = drizzle(query as never);
+    const db = createQueryDb(query);
     const now = new Date("2026-07-16T10:00:00.000Z");
 
     const claim = await claimSlackBotEvent({ eventId: "Ev123", teamId: "T123", now }, db);
@@ -23,10 +23,10 @@ describe("claimSlackBotEvent", () => {
   });
 
   it("returns null while another delivery owns the event lease", async () => {
-    const query = vi.fn(async (_statement: string, _params: unknown[], _options: object) => ({
+    const query = vi.fn(async (_statement: string, _params: unknown[]) => ({
       rows: [],
     }));
-    const db = drizzle(query as never);
+    const db = createQueryDb(query);
 
     await expect(claimSlackBotEvent({ eventId: "Ev123", teamId: "T123" }, db)).resolves.toBeNull();
   });
@@ -34,10 +34,10 @@ describe("claimSlackBotEvent", () => {
 
 describe("getSlackBotThreadParticipation", () => {
   it("excludes threads whose latest bot reply is older than the participation TTL", async () => {
-    const query = vi.fn(async (_statement: string, _params: unknown[], _options: object) => ({
+    const query = vi.fn(async (_statement: string, _params: unknown[]) => ({
       rows: [],
     }));
-    const db = drizzle(query as never);
+    const db = createQueryDb(query);
 
     await getSlackBotThreadParticipation(
       {

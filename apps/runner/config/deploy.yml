@@ -68,7 +68,6 @@ env:
     NODE_ENV: production
     PORT: "3040"
   secret:
-    - DATABASE_URL
     - RUNNER_DATABASE_URL
     - RUNNER_WORKER_CONCURRENCY
     - RUNNER_DB_POOL_MAX
