@@ -3,7 +3,7 @@
   "main": "expo-router/entry",
   "version": "1.0.0",
   "dependencies": {
-    "@expo/ui": "~57.0.9",
+    "@expo/ui": "~58.0.30",
     "@legendapp/list": "3.7.3",
     "@opencompany/agent-runtime": "workspace:*",
     "@opencompany/core": "workspace:*",
