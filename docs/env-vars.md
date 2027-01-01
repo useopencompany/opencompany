@@ -61,6 +61,8 @@ contracts include:
   values in `apps/api/config/deploy.yml`. `DATABASE_URL` must not use Neon's pooled hostname. Keep
   the stream ID and disk contents paired; changing either requires the recovery procedure in
   [Electric read models](./electric-sync.md).
+- Postgres: `POSTGRES_PASSWORD` and `POSTGRES_READONLY_PASSWORD` in `prod` `/postgres`, for the
+  [Postgres accessory](./hosting.md#postgres). Application containers never receive them.
 - Runner: database, internal/stream tokens, `OPENCOMPANY_API_ORIGIN` and `API_INTERNAL_TOKEN` for
   the internal wiki command endpoint (agent wiki writes cross the canonical API, never the wiki
   database directly), opencompany origin, allowed origins, integration encryption, an explicitly
@@ -70,7 +72,8 @@ contracts include:
   browser tools running outside Vercel,
   GitHub/Google/X integration credentials, opencompany PostHog, Redis values, and
   `RUNNER_PUBLIC_URL`; capability controls and provider-specific tuning remain optional.
-- Release: production DB URL, Vercel credentials and project IDs (including
+- Release: production DB URL (`127.0.0.1:15432` through the release's SSH tunnel once it points at the
+  Postgres accessory), Vercel credentials and project IDs (including
   `DOCS_VERCEL_PROJECT_ID`), opencompany/API/runner URLs, the Hetzner server's SSH key and known
   hosts (`VM_SSH_PRIVATE_KEY`, `VM_SSH_KNOWN_HOSTS`), and `VERCEL_DNS_API_TOKEN` for the runner
   certificate's DNS challenge.

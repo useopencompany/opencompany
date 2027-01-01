@@ -46,6 +46,7 @@ Edit secrets in the runtime's Infisical path, then verify them on the destinatio
 - API: `prod` `/api` → the Kamal deploy, exported to a file by the release workflow. See
   [hosting](hosting.md#secrets).
 - Runner: `prod` `/runner` → the Kamal deploy, exported the same way.
+- Postgres accessory: `prod` `/postgres` → booting or rebooting the accessory, and `bun run db:psql:prod`.
 - Release automation: `prod` `/release` → GitHub Actions through `infisical run`.
 - Mobile build automation: `prod` `/mobile` → GitHub Actions through the Infisical secrets action
   and the universal-auth machine identity.

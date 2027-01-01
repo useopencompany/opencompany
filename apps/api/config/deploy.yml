@@ -1,5 +1,5 @@
 # The release workflow deploys this from apps/api with `kamal deploy`. Never run `kamal setup` once
-# the server is up: it reboots the Electric accessory. docs/hosting.md covers the server and the
+# the server is up: it reboots the accessories. docs/hosting.md covers the server and the
 # manual commands.
 service: opencompany-api
 image: useopencompany/opencompany-api
@@ -159,6 +159,30 @@ env:
     - LATITUDE_TELEMETRY_DISABLED
 
 accessories:
+  # The production database, on Kamal's network as opencompany-api-postgres:5432. `kamal deploy`
+  # leaves it alone. docs/hosting.md covers booting it and connecting to it.
+  postgres:
+    host: 91.99.204.222
+    # Pinned by digest. The Migrations job in verify.yml runs this image with the same settings.
+    image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+    # Loopback only, for SSH tunnels from the release job and `bun run db:tunnel:prod`.
+    port: "127.0.0.1:5432:5432"
+    # Electric needs logical decoding. The cap stops an abandoned slot from filling the disk.
+    # 180 connections cover the API, Electric and two runner pools while a deploy overlaps.
+    cmd: postgres -c wal_level=logical -c max_slot_wal_keep_size=4GB -c max_connections=180
+    volumes:
+      - opencompany-postgres-data:/var/lib/postgresql/data
+    env:
+      clear:
+        POSTGRES_USER: postgres
+        POSTGRES_DB: opencompany
+      secret:
+        # Infisical `/postgres`, loaded only to boot or reboot this accessory.
+        - POSTGRES_PASSWORD
+    options:
+      health-cmd: pg_isready -U postgres -d opencompany
+      stop-timeout: 60
+
   # The durable browser read layer behind the API's read-model proxy. Its volume and replication
   # stream form one stateful unit: docs/electric-sync.md covers a rebuild. `kamal deploy` leaves a
   # running accessory alone; `kamal accessory reboot electric` restarts it.
@@ -168,12 +192,12 @@ accessories:
     image: docker.io/electricsql/electric@sha256:c9c666a59e12d7d10e0ff6c3619a3a39569ae15236b1023655c422d844da5fa7
     # No published port: only the API reaches it, as opencompany-api-electric on the kamal network.
     volumes:
-      - opencompany-electric-data:/var/electric
+      - opencompany-electric-data-v2:/var/electric
     env:
       clear:
         ELECTRIC_STORAGE_DIR: /var/electric
         # Names its own publication and replication slot in Postgres.
-        ELECTRIC_REPLICATION_STREAM_ID: opencompany_hetzner_v1
+        ELECTRIC_REPLICATION_STREAM_ID: opencompany_hetzner_v2
       secret:
         # Infisical `/electric` holds DATABASE_URL. The deploy job exports it as
         # ELECTRIC_DATABASE_URL, because a plain DATABASE_URL would mean something else in a job
