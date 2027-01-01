@@ -58,10 +58,14 @@ contracts include:
   `API_INTERNAL_TOKEN` to validate the runner→API internal wiki command endpoint. The retained
   generic PostHog compatibility sink remains optional.
 - Electric: direct database and service auth. The storage path and replication-stream ID are clear
-  values in `apps/api/config/deploy.yml`. `DATABASE_URL` must not use Neon's pooled hostname. Keep
+  values in `apps/api/config/deploy.yml`. `DATABASE_URL` must be a direct connection. Keep
   the stream ID and disk contents paired; changing either requires the recovery procedure in
   [Electric read models](./electric-sync.md).
-- Runner: direct database (`RUNNER_DATABASE_URL`), internal/stream tokens, `OPENCOMPANY_API_ORIGIN` and `API_INTERNAL_TOKEN` for
+- Postgres: `POSTGRES_PASSWORD` and `POSTGRES_READONLY_PASSWORD` in `prod` `/postgres`, for the
+  [Postgres accessory](./hosting.md#postgres). Application containers never receive them; each
+  service signs in with its own [role](./hosting.md#database-roles).
+- Runner: direct database (`RUNNER_DATABASE_URL`), internal/stream tokens,
+  `OPENCOMPANY_API_ORIGIN` and `API_INTERNAL_TOKEN` for
   the internal wiki command endpoint (agent wiki writes cross the canonical API, never the wiki
   database directly), opencompany origin, allowed origins, integration encryption, an explicitly
   enabled task-worker gate, the stable `RUNNER_SANDBOX_NAMESPACE` that scopes managed E2B cleanup,
@@ -70,7 +74,8 @@ contracts include:
   browser tools running outside Vercel,
   GitHub/Google/X integration credentials, opencompany PostHog, Redis values, and
   `RUNNER_PUBLIC_URL`; capability controls and provider-specific tuning remain optional.
-- Release: production DB URL, Vercel credentials and project IDs (including
+- Release: production DB URL (`127.0.0.1:15432` through the release's SSH tunnel once it points at the
+  Postgres accessory), Vercel credentials and project IDs (including
   `DOCS_VERCEL_PROJECT_ID`), opencompany/API/runner URLs, the Hetzner server's SSH key and known
   hosts (`VM_SSH_PRIVATE_KEY`, `VM_SSH_KNOWN_HOSTS`), and `VERCEL_DNS_API_TOKEN` for the runner
   certificate's DNS challenge.

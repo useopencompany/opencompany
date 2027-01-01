@@ -1,8 +1,8 @@
 # Deployment
 
 Production releases are defined by `.github/workflows/release-production.yml` and target five
-application surfaces. A sixth stateful infrastructure service, Electric, is a Kamal accessory of the
-API that application releases leave running:
+application surfaces. Two stateful infrastructure services, Postgres and Electric, are Kamal
+accessories of the API that application releases leave running:
 
 | Surface     | Host    | Responsibility                                                                                                       |
 | ----------- | ------- | -------------------------------------------------------------------------------------------------------------------- |
@@ -11,6 +11,7 @@ API that application releases leave running:
 | Runner      | Hetzner | durable Run execution, schedules, ingestion, integration workers, sandboxes, internal transports, and the LLM broker |
 | Marketing   | Vercel  | public marketing site                                                                                                |
 | Docs        | Vercel  | public product and API documentation                                                                                 |
+| Postgres    | Hetzner | the product database ([hosting](hosting.md#postgres))                                                                |
 | Electric    | Hetzner | private Postgres shape sync for the API-owned authorized read-model proxy                                            |
 
 The Vercel project roots are `apps/web`, `apps/marketing`, and `apps/docs`. Release automation
@@ -93,6 +94,8 @@ shapes between the API and the runner.
   the API. `apps/api/config/deploy.yml` lists the keys the container receives.
 - Electric: Infisical `prod` `/electric`, read when the API's Kamal config boots the accessory;
   `apps/api/config/deploy.yml` owns the image, volume, and non-secret configuration.
+- Postgres: Infisical `prod` `/postgres`, the superuser and read-only passwords, read only to
+  boot or reboot the accessory and by `bun run db:psql:prod`.
 - Runner: Infisical `prod` `/runner`, read the same way, listed in `apps/runner/config/deploy.yml`.
   It also holds the runner's TLS certificate for kamal-proxy.
 - Mobile: Infisical `prod` `/mobile`, loaded by GitHub Actions for EAS builds.
@@ -112,8 +115,9 @@ checks Vercel project metadata and required host values that cannot be verified 
 environment pull. It creates `.vercel/project.json` from release credentials at runtime; the
 repository tracks only a placeholder example, never a live Vercel project or organization binding.
 
-Run `bun run infisical:electric:preflight` before changing or redeploying Electric. The service is
-image-backed and stateful, so routine application releases do not restart it.
+Run `bun run infisical:electric:preflight` before changing or redeploying Electric, and
+`bun run infisical:postgres:preflight` before booting Postgres. Both are image-backed and stateful, so
+routine application releases do not restart them.
 
 ## Mobile builds
 
@@ -221,7 +225,8 @@ release re-verifies the signed output before uploading it.
 ## Migrations
 
 The release runs `bun run db:migrate` against `PRODUCTION_DATABASE_URL` when the database surface
-changed since its own last successful SHA, or for a manually forced full release. Vercel builds
+changed since its own last successful SHA, or for a manually forced full release. The release opens an
+SSH tunnel first, and the URL points at `127.0.0.1:15432` ([hosting](hosting.md#releases)). Vercel builds
 and backend images finish first, but the API and runner boot after migration, so migrations must be
 additive and compatible with the currently deployed API and runner as well as the previous safe
 application revision. Never

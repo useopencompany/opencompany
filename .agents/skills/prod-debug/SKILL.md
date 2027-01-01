@@ -11,7 +11,7 @@ Keep this workflow small, read-only by default, and secret-safe.
 
 - Credentials and env vars: Infisical. Do not ask for, paste, log, or commit secret values.
 - Logs and errors: Better Stack. Prefer the Better Stack MCP tools over guessing query syntax.
-- Database state: Neon Postgres via the production env key from Infisical. Inspect only; do not migrate, write, seed, or run destructive SQL unless the user explicitly asks.
+- Database state: the production Postgres accessory, reached through an SSH tunnel with the read-only role. Inspect only; do not migrate, write, seed, or run destructive SQL unless the user explicitly asks.
 
 ## First checks
 
@@ -23,7 +23,7 @@ Keep this workflow small, read-only by default, and secret-safe.
 3. Check credentials through Infisical without printing values:
    - Runtime paths: `prod` + `/web`, `prod` + `/runner`
    - Release/debug path: `prod` + `/release`
-   - Production DB key for release/debug commands: `PRODUCTION_DATABASE_URL`
+   - Release migrations key: `PRODUCTION_DATABASE_URL`. It signs in as the database owner, so never use it for inspection.
 
 ## Safe command patterns
 
@@ -33,10 +33,11 @@ Use Infisical injection for production credentials:
 infisical run --env=prod --path=/release -- sh -c 'test -n "$PRODUCTION_DATABASE_URL" && echo PRODUCTION_DATABASE_URL=set'
 ```
 
-For read-only DB inspection, map the production key into the app's expected `DATABASE_URL`:
+For database inspection, keep the tunnel open in one terminal and query with the read-only role from another. See `docs/hosting.md#connecting-to-postgres`:
 
 ```bash
-infisical run --env=prod --path=/release -- sh -c 'DATABASE_URL="$PRODUCTION_DATABASE_URL" <read-only command>'
+bun run db:tunnel:prod
+bun run db:psql:prod -c '<select query>'
 ```
 
 Use `select` queries only. Avoid updates, deletes, inserts, DDL, migrations, seeds, queue mutation, or replaying jobs.

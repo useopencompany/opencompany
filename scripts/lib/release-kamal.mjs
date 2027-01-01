@@ -40,8 +40,8 @@ export function parseInfisicalEnvFile(text) {
 }
 
 // The env one `kamal deploy` runs with: the app's Infisical folder, which `.kamal/secrets` reads,
-// plus the job variables above. `/electric` stays out: a deploy never boots the Electric accessory,
-// so its `ELECTRIC_DATABASE_URL` ships empty and nothing reads it.
+// plus the job variables above. `/electric` and `/postgres` stay out: a deploy never boots an
+// accessory, so `ELECTRIC_DATABASE_URL` and `POSTGRES_PASSWORD` ship empty and nothing reads them.
 export function kamalDeployEnv({ app, jobEnv, appSecrets }) {
   if (!KAMAL_APPS.includes(app)) throw new Error(`Unknown Kamal app: ${app}`);
   const env = { ...appSecrets };
@@ -66,7 +66,7 @@ export function kamalDeployArgs(releaseSha) {
   if (!/^[a-f0-9]{40}$/u.test(releaseSha)) {
     throw new Error(`RELEASE_SHA must be a full commit SHA, got ${releaseSha}.`);
   }
-  // build-images pushed this tag. `kamal deploy` leaves a running Electric accessory alone, unlike
-  // `kamal setup`, which would reboot it.
+  // build-images pushed this tag. `kamal deploy` leaves running accessories alone, unlike
+  // `kamal setup`, which would reboot them.
   return ["deploy", "--skip-push", "--version", releaseSha];
 }

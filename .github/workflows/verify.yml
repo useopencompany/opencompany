@@ -265,6 +265,65 @@ jobs:
             ~/.bun/install/cache
           key: verify-test-${{ runner.os }}-${{ hashFiles('bun.lock') }}-${{ inputs.head_sha }}
 
+  # Applies the whole migration history to the production Postgres image. PGlite, which the unit
+  # tests use, is not the server the release migrates.
+  migrations:
+    name: Migrations
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 15
+    env:
+      # Matches the postgres accessory in apps/api/config/deploy.yml.
+      POSTGRES_IMAGE: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/opencompany
+    steps:
+      - name: Checkout verification commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.2
+
+      - name: Restore build dependency cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: verify-deps-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            verify-deps-${{ runner.os }}-
+
+      - name: Install dependencies from the lockfile
+        run: bun install --frozen-lockfile
+
+      - name: Start production Postgres
+        run: |
+          docker run --detach --name postgres --publish 127.0.0.1:5432:5432 \
+            --env POSTGRES_USER=postgres --env POSTGRES_DB=opencompany --env POSTGRES_PASSWORD=postgres \
+            "$POSTGRES_IMAGE" postgres -c wal_level=logical -c max_slot_wal_keep_size=4GB -c max_connections=180
+          # Over TCP: the image's init server listens only on the Unix socket.
+          for _ in $(seq 60); do
+            if docker exec postgres pg_isready -h 127.0.0.1 -U postgres -d opencompany; then exit 0; fi
+            sleep 1
+          done
+          docker logs postgres
+          exit 1
+
+      - name: Apply every migration
+        run: bun run db:migrate
+
+      - name: Rerun migrations on the migrated database
+        run: bun run db:migrate
+
+      - name: Check the migrated database
+        run: |
+          expected=$(jq '.entries | length' drizzle/meta/_journal.json)
+          applied=$(docker exec postgres psql -U postgres -d opencompany -Atc 'SELECT count(*) FROM drizzle.__drizzle_migrations')
+          wal_level=$(docker exec postgres psql -U postgres -d opencompany -Atc 'SHOW wal_level')
+          echo "Applied $applied of $expected migrations with wal_level=$wal_level."
+          [[ "$applied" == "$expected" && "$wal_level" == "logical" ]]
+
   # The PR gate already proved this tree builds, and this job writes no cache, so a
   # cache-seeding main run has nothing to gain from it. The skip repeats the save steps'
   # trusted main push check, because the `cache_write` input alone would let a caller drop

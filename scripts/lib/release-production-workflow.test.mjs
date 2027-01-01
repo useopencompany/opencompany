@@ -37,13 +37,15 @@ test("builds Vercel outputs before migrations and rechecks main before deploys",
 
   assertStepOrder(workflow, [
     "Confirm release is current before preparation",
+    "Load the deploy key into ssh-agent",
+    "Trust the server's host keys",
+    "Open the production database tunnel",
+    "Check release automation env",
     "Prepare web deployment",
     "Prepare marketing deployment",
     "Prepare docs deployment",
     "Export API secrets for Kamal",
     "Export runner secrets for Kamal",
-    "Load the deploy key into ssh-agent",
-    "Trust the server's host keys",
     "Confirm release is current before production changes",
     "Run production migrations",
     "Canonicalize wiki path links",
@@ -274,6 +276,37 @@ test("builds both images before the release job and blocks the release on a fail
   );
   assert.match(release, /packages: read/u);
   assert.doesNotMatch(release, /packages: write/u);
+});
+
+test("opens the database tunnel for every release with strict SSH options", async () => {
+  const workflow = await readFile(workflowUrl, "utf8");
+
+  for (const name of [
+    "Load the deploy key into ssh-agent",
+    "Trust the server's host keys",
+    "Open the production database tunnel",
+  ]) {
+    assert.match(
+      stepBlock(workflow, name),
+      /if: \$\{\{ steps\.current-before-prepare\.outputs\.should_release == 'true' \}\}\n/u,
+      `${name} must not depend on the selected surfaces`,
+    );
+  }
+
+  const tunnel = stepBlock(workflow, "Open the production database tunnel");
+  for (const option of [
+    "BatchMode=yes",
+    "StrictHostKeyChecking=yes",
+    "KexAlgorithms=sntrup761x25519-sha512@openssh.com",
+    "ExitOnForwardFailure=yes",
+  ]) {
+    assert.ok(tunnel.includes(`-o ${option}`), `the tunnel must set ${option}`);
+  }
+  assert.ok(tunnel.includes("-L 127.0.0.1:15432:127.0.0.1:5432 main@91.99.204.222"));
+  assert.match(
+    stepBlock(workflow, "Close the production database tunnel"),
+    /if: \$\{\{ always\(\)/u,
+  );
 });
 
 test("deploys each Kamal app from its own Infisical export, never with kamal setup", async () => {

@@ -194,6 +194,11 @@ const groups = {
     required: ["DATABASE_URL", "ELECTRIC_SECRET"],
     optional: [],
   },
+  postgres: {
+    label: "Postgres accessory",
+    required: ["POSTGRES_PASSWORD", "POSTGRES_READONLY_PASSWORD"],
+    optional: [],
+  },
   runner: {
     label: "Runner",
     required: [
