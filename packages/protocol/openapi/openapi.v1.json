@@ -10531,6 +10531,792 @@
         ],
         "additionalProperties": false
       },
+      "IntegrationStatesEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/IntegrationStates"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ProtocolMetadata"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "additionalProperties": false
+      },
+      "IntegrationStates": {
+        "type": "object",
+        "properties": {
+          "gmail": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "gmail"
+                ]
+              },
+              "connected": {
+                "type": "boolean"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "not_connected",
+                  "connected",
+                  "needs_reauth",
+                  "sync_failed"
+                ]
+              },
+              "integrationId": {
+                "type": "string",
+                "nullable": true,
+                "minLength": 1,
+                "maxLength": 128,
+                "example": "gint_0f8e7d6c5b4a",
+                "description": "Integration connection id."
+              },
+              "accountEmail": {
+                "type": "string",
+                "nullable": true
+              },
+              "accountName": {
+                "type": "string",
+                "nullable": true
+              },
+              "scopes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "capabilityModes": {
+                "type": "object",
+                "additionalProperties": {
+                  "nullable": true
+                }
+              },
+              "toolModes": {
+                "type": "object",
+                "additionalProperties": {
+                  "nullable": true
+                }
+              }
+            },
+            "required": [
+              "provider",
+              "connected",
+              "status",
+              "integrationId",
+              "accountEmail",
+              "accountName",
+              "scopes",
+              "capabilityModes",
+              "toolModes"
+            ],
+            "additionalProperties": false
+          },
+          "google_calendar": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "google_calendar"
+                ]
+              },
+              "connected": {
+                "type": "boolean"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "not_connected",
+                  "connected",
+                  "needs_reauth",
+                  "sync_failed"
+                ]
+              },
+              "integrationId": {
+                "type": "string",
+                "nullable": true,
+                "minLength": 1,
+                "maxLength": 128,
+                "example": "gint_0f8e7d6c5b4a",
+                "description": "Integration connection id."
+              },
+              "accountEmail": {
+                "type": "string",
+                "nullable": true
+              },
+              "accountName": {
+                "type": "string",
+                "nullable": true
+              },
+              "scopes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "capabilityModes": {
+                "type": "object",
+                "additionalProperties": {
+                  "nullable": true
+                }
+              },
+              "toolModes": {
+                "type": "object",
+                "additionalProperties": {
+                  "nullable": true
+                }
+              }
+            },
+            "required": [
+              "provider",
+              "connected",
+              "status",
+              "integrationId",
+              "accountEmail",
+              "accountName",
+              "scopes",
+              "capabilityModes",
+              "toolModes"
+            ],
+            "additionalProperties": false
+          },
+          "google_drive": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "google_drive"
+                ]
+              },
+              "connected": {
+                "type": "boolean"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "not_connected",
+                  "connected",
+                  "needs_reauth",
+                  "sync_failed"
+                ]
+              },
+              "integrationId": {
+                "type": "string",
+                "nullable": true,
+                "minLength": 1,
+                "maxLength": 128,
+                "example": "gint_0f8e7d6c5b4a",
+                "description": "Integration connection id."
+              },
+              "accountEmail": {
+                "type": "string",
+                "nullable": true
+              },
+              "accountName": {
+                "type": "string",
+                "nullable": true
+              },
+              "scopes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "capabilityModes": {
+                "type": "object",
+                "additionalProperties": {
+                  "nullable": true
+                }
+              },
+              "toolModes": {
+                "type": "object",
+                "additionalProperties": {
+                  "nullable": true
+                }
+              }
+            },
+            "required": [
+              "provider",
+              "connected",
+              "status",
+              "integrationId",
+              "accountEmail",
+              "accountName",
+              "scopes",
+              "capabilityModes",
+              "toolModes"
+            ],
+            "additionalProperties": false
+          },
+          "linear": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "linear"
+                ]
+              },
+              "connected": {
+                "type": "boolean"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "not_connected",
+                  "connected",
+                  "needs_reauth",
+                  "sync_failed"
+                ]
+              },
+              "integrationId": {
+                "type": "string",
+                "nullable": true,
+                "minLength": 1,
+                "maxLength": 128,
+                "example": "gint_0f8e7d6c5b4a",
+                "description": "Integration connection id."
+              },
+              "accountName": {
+                "type": "string",
+                "nullable": true
+              },
+              "statusReason": {
+                "type": "string",
+                "nullable": true
+              },
+              "capabilityModes": {
+                "type": "object",
+                "additionalProperties": {
+                  "nullable": true
+                }
+              },
+              "toolModes": {
+                "type": "object",
+                "additionalProperties": {
+                  "nullable": true
+                }
+              }
+            },
+            "required": [
+              "provider",
+              "connected",
+              "status",
+              "integrationId",
+              "accountName",
+              "statusReason",
+              "capabilityModes",
+              "toolModes"
+            ],
+            "additionalProperties": false
+          },
+          "hubspot": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "hubspot"
+                ]
+              },
+              "connected": {
+                "type": "boolean"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "not_connected",
+                  "connected",
+                  "needs_reauth",
+                  "sync_failed"
+                ]
+              },
+              "integrationId": {
+                "type": "string",
+                "nullable": true,
+                "minLength": 1,
+                "maxLength": 128,
+                "example": "gint_0f8e7d6c5b4a",
+                "description": "Integration connection id."
+              },
+              "accountName": {
+                "type": "string",
+                "nullable": true
+              },
+              "statusReason": {
+                "type": "string",
+                "nullable": true
+              },
+              "capabilityModes": {
+                "type": "object",
+                "additionalProperties": {
+                  "nullable": true
+                }
+              },
+              "toolModes": {
+                "type": "object",
+                "additionalProperties": {
+                  "nullable": true
+                }
+              }
+            },
+            "required": [
+              "provider",
+              "connected",
+              "status",
+              "integrationId",
+              "accountName",
+              "statusReason",
+              "capabilityModes",
+              "toolModes"
+            ],
+            "additionalProperties": false
+          },
+          "posthog": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "posthog"
+                ]
+              },
+              "connected": {
+                "type": "boolean"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "not_connected",
+                  "connected",
+                  "needs_reauth",
+                  "sync_failed"
+                ]
+              },
+              "integrationId": {
+                "type": "string",
+                "nullable": true,
+                "minLength": 1,
+                "maxLength": 128,
+                "example": "gint_0f8e7d6c5b4a",
+                "description": "Integration connection id."
+              },
+              "accountName": {
+                "type": "string",
+                "nullable": true
+              },
+              "statusReason": {
+                "type": "string",
+                "nullable": true
+              },
+              "capabilityModes": {
+                "type": "object",
+                "additionalProperties": {
+                  "nullable": true
+                }
+              },
+              "toolModes": {
+                "type": "object",
+                "additionalProperties": {
+                  "nullable": true
+                }
+              }
+            },
+            "required": [
+              "provider",
+              "connected",
+              "status",
+              "integrationId",
+              "accountName",
+              "statusReason",
+              "capabilityModes",
+              "toolModes"
+            ],
+            "additionalProperties": false
+          },
+          "jamie": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "jamie"
+                ]
+              },
+              "connected": {
+                "type": "boolean"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "not_connected",
+                  "connected",
+                  "needs_reauth",
+                  "sync_failed"
+                ]
+              },
+              "integrationId": {
+                "type": "string",
+                "nullable": true,
+                "minLength": 1,
+                "maxLength": 128,
+                "example": "gint_0f8e7d6c5b4a",
+                "description": "Integration connection id."
+              },
+              "accountName": {
+                "type": "string",
+                "nullable": true
+              },
+              "statusReason": {
+                "type": "string",
+                "nullable": true
+              },
+              "capabilityModes": {
+                "type": "object",
+                "additionalProperties": {
+                  "nullable": true
+                }
+              },
+              "toolModes": {
+                "type": "object",
+                "additionalProperties": {
+                  "nullable": true
+                }
+              }
+            },
+            "required": [
+              "provider",
+              "connected",
+              "status",
+              "integrationId",
+              "accountName",
+              "statusReason",
+              "capabilityModes",
+              "toolModes"
+            ],
+            "additionalProperties": false
+          },
+          "jamie_events": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/JamieEventsAccountState"
+              },
+              {
+                "nullable": true
+              }
+            ]
+          },
+          "convex": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ConvexAccountState"
+              },
+              {
+                "nullable": true
+              }
+            ]
+          },
+          "convex_events": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ConvexEventsAccountState"
+              },
+              {
+                "nullable": true
+              }
+            ]
+          },
+          "slack": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "slack"
+                ]
+              },
+              "connected": {
+                "type": "boolean"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "not_connected",
+                  "connected",
+                  "needs_reauth",
+                  "sync_failed"
+                ]
+              },
+              "integrationId": {
+                "type": "string",
+                "nullable": true,
+                "minLength": 1,
+                "maxLength": 128,
+                "example": "gint_0f8e7d6c5b4a",
+                "description": "Integration connection id."
+              },
+              "accountName": {
+                "type": "string",
+                "nullable": true
+              },
+              "teamName": {
+                "type": "string",
+                "nullable": true
+              },
+              "statusReason": {
+                "type": "string",
+                "nullable": true
+              }
+            },
+            "required": [
+              "provider",
+              "connected",
+              "status",
+              "integrationId",
+              "accountName",
+              "teamName",
+              "statusReason"
+            ],
+            "additionalProperties": false
+          },
+          "granola": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GranolaAccountState"
+              },
+              {
+                "nullable": true
+              }
+            ]
+          },
+          "granola_mcp": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "granola"
+                ]
+              },
+              "connected": {
+                "type": "boolean"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "not_connected",
+                  "connected",
+                  "needs_reauth",
+                  "sync_failed"
+                ]
+              },
+              "integrationId": {
+                "type": "string",
+                "nullable": true,
+                "minLength": 1,
+                "maxLength": 128,
+                "example": "gint_0f8e7d6c5b4a",
+                "description": "Integration connection id."
+              },
+              "accountName": {
+                "type": "string",
+                "nullable": true
+              },
+              "statusReason": {
+                "type": "string",
+                "nullable": true
+              },
+              "capabilityModes": {
+                "type": "object",
+                "additionalProperties": {
+                  "nullable": true
+                }
+              },
+              "toolModes": {
+                "type": "object",
+                "additionalProperties": {
+                  "nullable": true
+                }
+              }
+            },
+            "required": [
+              "provider",
+              "connected",
+              "status",
+              "integrationId",
+              "accountName",
+              "statusReason",
+              "capabilityModes",
+              "toolModes"
+            ],
+            "additionalProperties": false
+          },
+          "fathom": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FathomAccountState"
+              },
+              {
+                "nullable": true
+              }
+            ]
+          },
+          "attio": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "attio"
+                ]
+              },
+              "connected": {
+                "type": "boolean"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "not_connected",
+                  "connected",
+                  "needs_reauth",
+                  "sync_failed"
+                ]
+              },
+              "integrationId": {
+                "type": "string",
+                "nullable": true,
+                "minLength": 1,
+                "maxLength": 128,
+                "example": "gint_0f8e7d6c5b4a",
+                "description": "Integration connection id."
+              },
+              "accountName": {
+                "type": "string",
+                "nullable": true
+              },
+              "statusReason": {
+                "type": "string",
+                "nullable": true
+              },
+              "capabilityModes": {
+                "type": "object",
+                "additionalProperties": {
+                  "nullable": true
+                }
+              },
+              "toolModes": {
+                "type": "object",
+                "additionalProperties": {
+                  "nullable": true
+                }
+              }
+            },
+            "required": [
+              "provider",
+              "connected",
+              "status",
+              "integrationId",
+              "accountName",
+              "statusReason",
+              "capabilityModes",
+              "toolModes"
+            ],
+            "additionalProperties": false
+          },
+          "x_account": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "x_account"
+                ]
+              },
+              "connected": {
+                "type": "boolean"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "not_connected",
+                  "connected",
+                  "needs_reauth",
+                  "sync_failed"
+                ]
+              },
+              "integrationId": {
+                "type": "string",
+                "nullable": true,
+                "minLength": 1,
+                "maxLength": 128,
+                "example": "gint_0f8e7d6c5b4a",
+                "description": "Integration connection id."
+              },
+              "accountName": {
+                "type": "string",
+                "nullable": true
+              },
+              "handle": {
+                "type": "string",
+                "nullable": true
+              },
+              "statusReason": {
+                "type": "string",
+                "nullable": true
+              }
+            },
+            "required": [
+              "provider",
+              "connected",
+              "status",
+              "integrationId",
+              "accountName",
+              "handle",
+              "statusReason"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "gmail",
+          "google_calendar",
+          "google_drive",
+          "linear",
+          "hubspot",
+          "posthog",
+          "jamie",
+          "jamie_events",
+          "convex",
+          "convex_events",
+          "slack",
+          "granola",
+          "granola_mcp",
+          "fathom",
+          "attio",
+          "x_account"
+        ],
+        "additionalProperties": false
+      },
       "IntegrationAccountListEnvelope": {
         "type": "object",
         "properties": {
@@ -22816,6 +23602,41 @@
       }
     },
     "/v1/integration-accounts/attio": {
+      "get": {
+        "tags": [
+          "Integrations"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The acting user's Attio API-key connection. The key never appears in the response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttioAccountStateEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A structured protocol error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
       "put": {
         "tags": [
           "Integrations"
@@ -23446,6 +24267,43 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/StripeAccountDeleteEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A structured protocol error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/integration-states": {
+      "get": {
+        "tags": [
+          "Integrations"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Primary connection state per provider for the acting user. A provider whose state could not be loaded is null.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationStatesEnvelope"
                 }
               }
             }

@@ -29,12 +29,12 @@ provider-ingress secrets belong in `/api`; runner execution secrets belong in `/
 mirror an API-owned secret into `/web` unless a current thin relay actually consumes it.
 
 The names-only production audit is recorded in [#1243](https://github.com/useopencompany/opencompany/issues/1243).
-Two web exceptions remain deliberately classified as suspects rather than prune candidates:
+One web exception remains deliberately classified as a suspect rather than a prune candidate:
 `BLOB_READ_WRITE_TOKEN` backs the cached-client blob upload adapter. The runner also uses its
 `/runner` value for private, bounded durable Plugin data archives; it never places that token in a
-Plugin process environment. `DATABASE_URL` is still reached indirectly by `AppShell`
-integration-state loaders composed from shared packages. The latter violates the intended
-pure-client boundary and must be removed from code before the web database value can be deleted.
+Plugin process environment. Web has no database access and does not need `DATABASE_URL`: the shell
+reads integration states from `GET /v1/integration-states`. Keep the existing value until web
+rollback to a release that still read it is no longer needed.
 
 ## Required groups
 

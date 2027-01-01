@@ -1,6 +1,5 @@
 "use server";
 
-import { isCodexConnectedForUser as readCodexConnectionForUser } from "@opencompany/agent/application/engine-auth-status";
 import type { SubscriptionUsage } from "@opencompany/protocol";
 import { revalidatePath } from "next/cache";
 import { serverApiClient, serverApiError, serverApiErrorMessage } from "@/lib/server-api-client";
@@ -36,10 +35,6 @@ export async function loadCurrentCodexAuthSettings(): Promise<CodexAuthSettings>
     throw await serverApiError(response, "Could not load the Codex connection.");
   }
   return (await response.json()).data as CodexAuthSettings;
-}
-
-export async function isCodexConnectedForUser(userWorkosId: string) {
-  return readCodexConnectionForUser(userWorkosId);
 }
 
 export async function startCodexDeviceAuth() {

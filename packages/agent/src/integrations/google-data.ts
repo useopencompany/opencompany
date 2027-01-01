@@ -33,8 +33,8 @@ const BROWSER_TOOLS = [
   "browser_close",
 ] as const satisfies readonly TaskToolName[];
 
-export async function getGoogleIntegrationState(userWorkosId: string) {
-  const rows = await getDb()
+export async function getGoogleIntegrationState(userWorkosId: string, db: DbLike = getDb()) {
+  const rows = await db
     .select({
       id: integrations.id,
       provider: integrations.provider,

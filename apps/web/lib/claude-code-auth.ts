@@ -1,6 +1,5 @@
 "use server";
 
-import { isClaudeCodeConnectedForUser as readClaudeCodeConnectionForUser } from "@opencompany/agent/application/engine-auth-status";
 import type { SubscriptionUsage } from "@opencompany/protocol";
 import { revalidatePath } from "next/cache";
 import { serverApiClient, serverApiError, serverApiErrorMessage } from "@/lib/server-api-client";
@@ -18,10 +17,6 @@ export async function loadCurrentClaudeCodeAuthSettings(): Promise<ClaudeCodeAut
     throw await serverApiError(response, "Could not load the Claude Code connection.");
   }
   return (await response.json()).data as ClaudeCodeAuthSettings;
-}
-
-export async function isClaudeCodeConnectedForUser(userWorkosId: string) {
-  return readClaudeCodeConnectionForUser(userWorkosId);
 }
 
 export async function saveClaudeCodeToken(token: string) {

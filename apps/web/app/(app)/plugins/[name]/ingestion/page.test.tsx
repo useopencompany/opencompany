@@ -11,7 +11,9 @@ vi.mock("@/components/AttioIntegrationSetup", () => ({ AttioIntegrationSetup: at
 vi.mock("@/components/Routes", () => ({ FathomIngestionRoute: fathomRouteMock }));
 vi.mock("@/components/PageContent", () => ({ PageContent: pageContentMock }));
 vi.mock("@/lib/auth", () => ({ currentUser: currentUserMock }));
-vi.mock("@/lib/integrations/attio", () => ({ getAttioIntegrationState: attioStateMock }));
+vi.mock("@/lib/integrations/integration-states", () => ({
+  getAttioIngestionState: attioStateMock,
+}));
 
 function renderPage(name: string) {
   return PluginIngestionPage({ params: Promise.resolve({ name }) });
@@ -28,7 +30,7 @@ describe("PluginIngestionPage", () => {
     // The page returns the Attio section as an unrendered element; invoke it to reach its load.
     const section = await element.type();
 
-    expect(attioStateMock).toHaveBeenCalledWith("user_1");
+    expect(attioStateMock).toHaveBeenCalledOnce();
     expect(section.type).toBe(pageContentMock);
     expect(section.props.backLink).toEqual({ href: "/plugins/attio", label: "Attio plugin" });
   });
