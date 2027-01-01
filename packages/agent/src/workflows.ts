@@ -30,9 +30,17 @@ import {
   DEFAULT_WORKFLOW_SCHEDULE_PROMPT,
   DEFAULT_WORKFLOW_SCHEDULE_TIMEZONE,
 } from "./workflow-schedule-defaults";
-import { WORKFLOW_NAME_MAX_LENGTH, workflowSlugFromName } from "./workflow-slug";
+import {
+  isValidWorkflowSlug,
+  WORKFLOW_NAME_MAX_LENGTH,
+  workflowSlugFromName,
+} from "./workflow-slug";
 
-export { WORKFLOW_NAME_MAX_LENGTH, workflowSlugFromName } from "./workflow-slug";
+export {
+  isValidWorkflowSlug,
+  WORKFLOW_NAME_MAX_LENGTH,
+  workflowSlugFromName,
+} from "./workflow-slug";
 
 // Workflows are workspace-scoped automations living in `goat.workflows`, so
 // "how work happens" is a first-class, company-level primitive. The `#`
@@ -42,14 +50,6 @@ export { WORKFLOW_NAME_MAX_LENGTH, workflowSlugFromName } from "./workflow-slug"
 type Db = ReturnType<typeof getDb>;
 
 export const WORKFLOW_DESCRIPTION_MAX_LENGTH = 1024;
-
-// Slugs are the stable identity behind workflow mentions and URLs, so they stay
-// lowercase, hyphenated, and bounded even when the workflow's display name changes.
-const WORKFLOW_SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/u;
-
-export function isValidWorkflowSlug(value: unknown): value is string {
-  return typeof value === "string" && WORKFLOW_SLUG_PATTERN.test(value);
-}
 
 export { DEFAULT_WORKFLOW_SCHEDULE_CRON, DEFAULT_WORKFLOW_SCHEDULE_PROMPT };
 

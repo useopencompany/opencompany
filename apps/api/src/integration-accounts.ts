@@ -95,9 +95,10 @@ import {
 } from "@opencompany/db/posthog-events";
 import { integrations } from "@opencompany/db/product-schema";
 import { createLogger } from "@opencompany/observability";
-import type { IntegrationAccountDto } from "@opencompany/protocol";
+import type { IntegrationAccountDto, IntegrationStatesDto } from "@opencompany/protocol";
 import { and, eq, isNull, ne, sql } from "drizzle-orm";
 import { ApiError } from "./errors";
+import { loadIntegrationStates } from "./integration-states";
 import type { RunnerClient } from "./runner-client";
 
 const logger = createLogger({ service: "opencompany-api", runtime: "integration-accounts" });
@@ -111,6 +112,8 @@ const STRIPE_ADMIN_ONLY_MESSAGE = "Only workspace admins can manage the Stripe i
 
 export type IntegrationAccountService = {
   list(actor: Actor): Promise<IntegrationAccountDto[]>;
+  states(actor: Actor): Promise<IntegrationStatesDto>;
+  attioState(actor: Actor): Promise<AttioProviderState>;
   disconnect(actor: Actor, integrationId: string): Promise<void>;
   setCapabilityMode(
     actor: Actor,
@@ -192,6 +195,14 @@ export function createIntegrationAccountService(input: {
           status: account.status as IntegrationAccountDto["status"],
         }));
     },
+    states(actor) {
+      return loadIntegrationStates(actor.userId, db);
+    },
+
+    attioState(actor) {
+      return getAttioIntegrationState(actor.userId, db);
+    },
+
     async disconnect(actor, integrationId) {
       await disconnectOwnedPersonalIntegration(db, actor, integrationId);
     },

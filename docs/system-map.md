@@ -228,7 +228,8 @@ and bearer-token callers still require completed onboarding.
 
 The web WorkOS routes, cached API-backed identity resolver, and `activateWorkspace` remain the
 permanent browser-authentication shell. Production web code has zero `@opencompany/db` and zero
-`drizzle-orm` imports; the boundary check has no exception list or migration baseline.
+`drizzle-orm` imports, directly or through shared packages; the boundary check follows runtime
+imports from the Next.js entry points and has no exception list or migration baseline.
 
 ## Local verification
 

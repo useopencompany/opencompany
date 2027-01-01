@@ -11,10 +11,6 @@ const groups = {
   web: {
     label: "Vercel web app",
     required: [
-      // AppShell still composes shared integration-state readers that
-      // resolve through @opencompany/db. Keep this required until #1243's
-      // suspect is removed from the web runtime.
-      "DATABASE_URL",
       "WORKOS_CLIENT_ID",
       "WORKOS_API_KEY",
       "WORKOS_COOKIE_PASSWORD",

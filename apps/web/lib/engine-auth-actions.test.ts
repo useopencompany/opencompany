@@ -3,14 +3,12 @@ import { headers } from "next/headers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   disconnectClaudeCodeAuth,
-  isClaudeCodeConnectedForUser,
   loadCurrentClaudeCodeAuthSettings,
   loadCurrentClaudeCodeUsage,
   saveClaudeCodeToken,
 } from "./claude-code-auth";
 import {
   disconnectCodexAuth,
-  isCodexConnectedForUser,
   loadCurrentCodexUsage,
   pollCodexDeviceAuth,
   setCodexWorkspaceEngineEnabled,
@@ -25,16 +23,6 @@ import {
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/headers", () => ({ headers: vi.fn() }));
-vi.mock("@opencompany/db/client", () => ({ getDb: vi.fn(() => ({ db: "sentinel" })) }));
-vi.mock("@opencompany/db/claude-code-auth", () => ({
-  loadClaudeCodeAuthStatus: vi.fn(async () => null),
-}));
-vi.mock("@opencompany/db/codex-auth", () => ({
-  loadCodexAuthStatus: vi.fn(async () => null),
-}));
-
-import { loadClaudeCodeAuthStatus } from "@opencompany/db/claude-code-auth";
-import { loadCodexAuthStatus } from "@opencompany/db/codex-auth";
 
 const meta = { apiVersion: "v1", protocolVersion: "1.0.0" };
 
@@ -147,26 +135,6 @@ describe("engine auth command adapters", () => {
     expect(requests[0]?.method).toBe("DELETE");
     expect(new URL(requests[0]?.url ?? "").pathname).toBe("/v1/engine-auth/claude-code");
     expect(revalidatePath).toHaveBeenCalledWith("/settings");
-  });
-
-  it("keeps the by-user connectivity reads on the db while legacy callers remain", async () => {
-    vi.mocked(loadClaudeCodeAuthStatus).mockResolvedValueOnce({
-      status: "connected",
-      statusReason: null,
-      lastValidatedAt: null,
-      lastRotatedAt: null,
-    });
-    await expect(isClaudeCodeConnectedForUser("user_1")).resolves.toBe(true);
-    expect(loadClaudeCodeAuthStatus).toHaveBeenCalledWith({
-      db: { db: "sentinel" },
-      userWorkosId: "user_1",
-    });
-
-    await expect(isCodexConnectedForUser("user_1")).resolves.toBe(false);
-    expect(loadCodexAuthStatus).toHaveBeenCalledWith({
-      db: { db: "sentinel" },
-      userWorkosId: "user_1",
-    });
   });
 
   it("starts a Codex device flow through POST /v1/engine-auth/codex/device", async () => {

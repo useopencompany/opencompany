@@ -1,4 +1,4 @@
-import { calculateSandboxUsageCost } from "@opencompany/billing";
+import { calculateSandboxUsageCost } from "@opencompany/billing/sandbox-pricing";
 import { SANDBOX_SIZE_SPEC_LIST } from "@opencompany/core/sandbox-sizes";
 import { SandboxSettingsRoute } from "@/components/Routes";
 import type { SandboxSizeOptionView } from "@/components/SandboxSettingsPanel";

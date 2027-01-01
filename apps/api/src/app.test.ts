@@ -3612,6 +3612,43 @@ describe("canonical Hono API", () => {
     expect(connectRender).toHaveBeenCalledWith(actor, renderKey);
   });
 
+  it("serves integration states for the authenticated actor only", async () => {
+    const attio = {
+      provider: "attio" as const,
+      connected: true,
+      status: "connected" as const,
+      integrationId: "gint_attio",
+      workspaceName: "Acme CRM",
+      statusReason: null,
+    };
+    const states = vi.fn(async () => ({ linear: null }) as never);
+    const attioState = vi.fn(async () => attio);
+    const integrationAccounts = integrationAccountService({ states, attioState });
+    const app = testApp(fakeRepository(), { integrationAccounts });
+
+    const statesResponse = await app.request("/v1/integration-states");
+    expect(statesResponse.status).toBe(200);
+    await expect(statesResponse.json()).resolves.toMatchObject({ data: { linear: null } });
+    expect(states).toHaveBeenCalledExactlyOnceWith(actor);
+
+    const attioResponse = await app.request("/v1/integration-accounts/attio");
+    expect(attioResponse.status).toBe(200);
+    await expect(attioResponse.json()).resolves.toMatchObject({ data: { state: attio } });
+    expect(attioState).toHaveBeenCalledExactlyOnceWith(actor);
+
+    const signedOut = testApp(fakeRepository(), {
+      integrationAccounts,
+      authenticate: async () => {
+        throw new ApiError(401, "unauthorized", "Authentication is required.");
+      },
+    });
+    for (const path of ["/v1/integration-states", "/v1/integration-accounts/attio"]) {
+      expect((await signedOut.request(path)).status).toBe(401);
+    }
+    expect(states).toHaveBeenCalledOnce();
+    expect(attioState).toHaveBeenCalledOnce();
+  });
+
   it("surfaces integration account service errors as protocol envelopes", async () => {
     const app = testApp(fakeRepository(), {
       integrationAccounts: integrationAccountService({
@@ -5072,6 +5109,12 @@ function fakeIntegrationAccounts(): Parameters<typeof createApiApp>[0]["integrat
   return {
     list: async () => {
       throw new Error("Unexpected integration account list.");
+    },
+    states: async () => {
+      throw new Error("Unexpected integration state read.");
+    },
+    attioState: async () => {
+      throw new Error("Unexpected Attio state read.");
     },
     disconnect: async () => {
       throw new Error("Unexpected integration account disconnect.");
