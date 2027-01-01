@@ -11,7 +11,7 @@ Keep this workflow small, read-only by default, and secret-safe.
 
 - Credentials and env vars: Infisical. Do not ask for, paste, log, or commit secret values.
 - Logs and errors: Better Stack. Prefer the Better Stack MCP tools over guessing query syntax.
-- Database state: Neon Postgres via the production env key from Infisical. Inspect only; do not migrate, write, seed, or run destructive SQL unless the user explicitly asks.
+- Database state: whichever database `PRODUCTION_DATABASE_URL` in Infisical points at. That is Neon until the cutover, then the Postgres accessory on the Hetzner server, reached through an SSH tunnel. Inspect only; do not migrate, write, seed, or run destructive SQL unless the user explicitly asks.
 
 ## First checks
 
@@ -33,7 +33,14 @@ Use Infisical injection for production credentials:
 infisical run --env=prod --path=/release -- sh -c 'test -n "$PRODUCTION_DATABASE_URL" && echo PRODUCTION_DATABASE_URL=set'
 ```
 
-For read-only DB inspection, map the production key into the app's expected `DATABASE_URL`:
+For read-only inspection of the Postgres accessory, keep the tunnel open in one terminal and query as `opencompany_readonly` from another. See `docs/hosting.md#connecting-to-postgres`:
+
+```bash
+bun run db:tunnel:prod
+bun run db:psql:prod -c '<select query>'
+```
+
+While production is still on Neon, map the production key into the app's expected `DATABASE_URL`:
 
 ```bash
 infisical run --env=prod --path=/release -- sh -c 'DATABASE_URL="$PRODUCTION_DATABASE_URL" <read-only command>'

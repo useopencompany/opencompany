@@ -1,8 +1,9 @@
 # Database and migrations
 
-opencompany uses Neon Postgres and Drizzle. Local development creates a Neon child branch for the
+opencompany uses Postgres and Drizzle. Local development creates a Neon child branch for the
 current Git branch; production releases use `PRODUCTION_DATABASE_URL` only inside the release
-workflow.
+workflow. Production runs on Neon until it moves to the [Postgres accessory](hosting.md#postgres).
+`bun run db:tunnel:prod` and `bun run db:psql:prod` open a read-only session on the accessory.
 
 ## Schema modules
 
@@ -35,7 +36,7 @@ bun run db:migrate
 
 Generate a migration for physical schema changes, inspect the SQL, and test it on the branch-local
 database. Never edit already-applied migrations or the Drizzle journal. CI checks schema/migration
-coupling and journal consistency.
+coupling and journal consistency, and applies the whole history to the production Postgres 17 image.
 
 Migrations are forward-only deployment mechanics, not a runtime mode switch. The application has
 one canonical API/runner data path after a migration lands; do not add dual writes, rollback tables,
